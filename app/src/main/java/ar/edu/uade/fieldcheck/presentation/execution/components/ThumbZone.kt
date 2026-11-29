@@ -3,10 +3,14 @@ package ar.edu.uade.fieldcheck.presentation.execution.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -51,7 +55,10 @@ fun ThumbZone(
 
             Column(
                 modifier = Modifier
-                    .navigationBarsPadding()
+                    // Sin teclado deja lugar a la barra de navegación del sistema; con el teclado
+                    // abierto (para escribir la nota) sube por encima de él, así los resultados y
+                    // "Siguiente" siguen a mano sin tener que cerrarlo (RNF05).
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
