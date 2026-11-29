@@ -8,10 +8,13 @@
     <!-- Para subir las inspecciones y bajar las plantillas (RF03) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- allowBackup=false: las inspecciones pueden tener datos sensibles (RNF08) -->
+    <!-- Sin backup (RNF08): las inspecciones pueden tener datos sensibles. allowBackup=false
+         y backup_rules.xml cubren hasta Android 11; desde Android 12 lo cubre data_extraction_rules.xml. -->
     <application
         android:name=".FieldCheckApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
