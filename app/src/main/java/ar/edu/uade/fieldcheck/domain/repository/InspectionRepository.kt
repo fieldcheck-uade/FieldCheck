@@ -49,6 +49,12 @@ interface InspectionRepository {
         now: Long,
     ): Resource<Unit>
 
+    /**
+     * Guarda solo la nota de un ítem y deja su resultado como esté en la base.
+     * Es lo que se usa mientras el inspector escribe.
+     */
+    suspend fun saveItemNote(itemResultId: Long, note: String?, now: Long): Resource<Unit>
+
     /** Agrega una foto, ya guardada en [filePath], como evidencia de un ítem. */
     suspend fun addEvidence(itemResultId: Long, filePath: String, capturedAt: Long): Resource<Unit>
 

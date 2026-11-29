@@ -154,46 +154,93 @@ class InspectionRepositoryImpl @Inject constructor(
         now: Long,
     ): Resource<Unit> {
         return runDatabaseWrite(errorMessage = "No pudimos guardar el cambio. Intentá de nuevo.") {
-            val updatedRows = inspectionDao.updateItemResult(
-                itemResultId = itemResultId,
-                result = InspectionMapper.toDatabaseValue(result),
-                note = note,
-                updatedAt = now,
-            )
-            resultOfUpdate(updatedRows, notFoundMessage = "No encontramos el ítem.")
+            updateItemResultIfEditable(itemResultId, result, note, now)
         }
+    }
+
+    private suspend fun updateItemResultIfEditable(
+        itemResultId: Long,
+        result: ItemResultValue?,
+        note: String?,
+        now: Long,
+    ): Resource<Unit> {
+        val notEditable = checkItemEditable(itemResultId)
+        if (notEditable != null) {
+            return notEditable
+        }
+        val updatedRows = inspectionDao.updateItemResult(
+            itemResultId = itemResultId,
+            result = InspectionMapper.toDatabaseValue(result),
+            note = note,
+            updatedAt = now,
+        )
+        return resultOfUpdate(updatedRows, notFoundMessage = ITEM_NOT_FOUND_MESSAGE)
+    }
+
+    override suspend fun saveItemNote(itemResultId: Long, note: String?, now: Long): Resource<Unit> {
+        return runDatabaseWrite(errorMessage = "No pudimos guardar la nota. Intentá de nuevo.") {
+            updateItemNoteIfEditable(itemResultId, note, now)
+        }
+    }
+
+    private suspend fun updateItemNoteIfEditable(itemResultId: Long, note: String?, now: Long): Resource<Unit> {
+        val notEditable = checkItemEditable(itemResultId)
+        if (notEditable != null) {
+            return notEditable
+        }
+        val updatedRows = inspectionDao.updateItemNote(itemResultId = itemResultId, note = note, updatedAt = now)
+        return resultOfUpdate(updatedRows, notFoundMessage = ITEM_NOT_FOUND_MESSAGE)
     }
 
     override suspend fun addEvidence(itemResultId: Long, filePath: String, capturedAt: Long): Resource<Unit> {
         return runDatabaseWrite(errorMessage = "No se pudo guardar la foto. Intentá de nuevo.") {
-            val evidence = EvidenceEntity(
-                clientUuid = UUID.randomUUID().toString(),
-                itemResultId = itemResultId,
-                filePath = filePath,
-                capturedAt = capturedAt,
-                // La ubicación no se captura en esta versión (ver "Limitaciones conocidas" del README).
-                latitude = null,
-                longitude = null,
-                syncStatus = "PENDING",
-            )
-            evidenceDao.insertEvidence(evidence)
-            Resource.Success(Unit)
+            insertEvidenceIfEditable(itemResultId, filePath, capturedAt)
         }
+    }
+
+    private suspend fun insertEvidenceIfEditable(
+        itemResultId: Long,
+        filePath: String,
+        capturedAt: Long,
+    ): Resource<Unit> {
+        val notEditable = checkItemEditable(itemResultId)
+        if (notEditable != null) {
+            return notEditable
+        }
+        val evidence = EvidenceEntity(
+            clientUuid = UUID.randomUUID().toString(),
+            itemResultId = itemResultId,
+            filePath = filePath,
+            capturedAt = capturedAt,
+            // La ubicación no se captura en esta versión (ver "Limitaciones conocidas" del README).
+            latitude = null,
+            longitude = null,
+            syncStatus = "PENDING",
+        )
+        evidenceDao.insertEvidence(evidence)
+        return Resource.Success(Unit)
     }
 
     override suspend fun deleteEvidence(evidenceId: String): Resource<Unit> {
         return runDatabaseWrite(errorMessage = "No pudimos eliminar la foto. Intentá de nuevo.") {
-            val evidence = evidenceDao.getEvidence(evidenceId)
-            if (evidence == null) {
-                Resource.Error("No encontramos la foto.")
-            } else {
-                evidenceDao.deleteEvidence(evidenceId)
-                // Primero la fila y después el archivo: si falla el borrado del archivo,
-                // la foto ya no aparece en la app y solo queda un archivo sin usar.
-                photoStorage.deletePhotoFile(evidence.filePath)
-                Resource.Success(Unit)
-            }
+            deleteEvidenceIfEditable(evidenceId)
         }
+    }
+
+    private suspend fun deleteEvidenceIfEditable(evidenceId: String): Resource<Unit> {
+        val evidence = evidenceDao.getEvidence(evidenceId)
+        if (evidence == null) {
+            return Resource.Error("No encontramos la foto.")
+        }
+        val notEditable = checkItemEditable(evidence.itemResultId)
+        if (notEditable != null) {
+            return notEditable
+        }
+        evidenceDao.deleteEvidence(evidenceId)
+        // Primero la fila y después el archivo: si falla el borrado del archivo,
+        // la foto ya no aparece en la app y solo queda un archivo sin usar.
+        photoStorage.deletePhotoFile(evidence.filePath)
+        return Resource.Success(Unit)
     }
 
     override suspend fun finalizeInspection(inspectionId: String, now: Long): Resource<Unit> {
@@ -211,6 +258,23 @@ class InspectionRepositoryImpl @Inject constructor(
     }
 
     /** Un UPDATE que no cambió ninguna fila significa que lo buscado no existe. */
+    /**
+     * Regla R6: una inspección finalizada es de solo lectura. La pantalla ya no deja editarla,
+     * pero se valida también acá para que ningún camino pueda modificar lo que ya se subió.
+     *
+     * @return `null` si el ítem se puede modificar, o el error para devolver si no.
+     */
+    private suspend fun checkItemEditable(itemResultId: Long): Resource.Error? {
+        val status = inspectionDao.getInspectionStatusOfItem(itemResultId)
+        if (status == null) {
+            return Resource.Error(ITEM_NOT_FOUND_MESSAGE)
+        }
+        if (status != "IN_PROGRESS") {
+            return Resource.Error(READ_ONLY_MESSAGE)
+        }
+        return null
+    }
+
     private fun resultOfUpdate(updatedRows: Int, notFoundMessage: String): Resource<Unit> {
         if (updatedRows == 0) {
             return Resource.Error(notFoundMessage)
@@ -241,5 +305,10 @@ class InspectionRepositoryImpl @Inject constructor(
         } catch (exception: Exception) {
             return Resource.Error(message = errorMessage, cause = exception)
         }
+    }
+
+    private companion object {
+        const val ITEM_NOT_FOUND_MESSAGE = "No encontramos el ítem."
+        const val READ_ONLY_MESSAGE = "La inspección ya está finalizada y no se puede modificar."
     }
 }

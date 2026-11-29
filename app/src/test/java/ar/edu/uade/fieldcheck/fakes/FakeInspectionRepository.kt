@@ -42,6 +42,7 @@ class FakeInspectionRepository(
 
     val createdInspections = mutableListOf<CreatedInspection>()
     val savedItemResults = mutableListOf<SavedItemResult>()
+    val savedNotes = mutableListOf<SavedNote>()
     val addedEvidence = mutableListOf<AddedEvidence>()
     val deletedEvidenceIds = mutableListOf<String>()
     val finalizedInspections = mutableListOf<FinalizedInspection>()
@@ -87,6 +88,14 @@ class FakeInspectionRepository(
         savedItemResults.add(SavedItemResult(itemResultId = itemResultId, result = result, note = note, now = now))
         if (writeResult is Resource.Success) {
             updateItem(itemResultId) { item -> item.copy(result = result, note = note) }
+        }
+        return writeResult
+    }
+
+    override suspend fun saveItemNote(itemResultId: Long, note: String?, now: Long): Resource<Unit> {
+        savedNotes.add(SavedNote(itemResultId = itemResultId, note = note, now = now))
+        if (writeResult is Resource.Success) {
+            updateItem(itemResultId) { item -> item.copy(note = note) }
         }
         return writeResult
     }
@@ -164,6 +173,8 @@ class FakeInspectionRepository(
 data class CreatedInspection(val template: Template, val siteName: String, val now: Long)
 
 data class SavedItemResult(val itemResultId: Long, val result: ItemResultValue?, val note: String?, val now: Long)
+
+data class SavedNote(val itemResultId: Long, val note: String?, val now: Long)
 
 data class AddedEvidence(val itemResultId: Long, val filePath: String, val capturedAt: Long)
 

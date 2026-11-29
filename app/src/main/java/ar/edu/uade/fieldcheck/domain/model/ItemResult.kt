@@ -47,6 +47,20 @@ data class ItemResult(
         val isNotComplies = result == ItemResultValue.NOT_COMPLIES
         return isNotComplies && !hasEvidence()
     }
+
+    companion object {
+
+        /**
+         * Una nota en blanco se guarda como `null`. Así "tiene nota" significa siempre que hay
+         * texto real, y la validación de evidencia (R4) no se engaña con espacios.
+         */
+        fun normalizeNote(note: String?): String? {
+            if (note == null || note.isBlank()) {
+                return null
+            }
+            return note
+        }
+    }
 }
 
 /**

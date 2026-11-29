@@ -85,6 +85,36 @@ interface InspectionDao {
         updatedAt: Long,
     ): Int
 
+    /**
+     * Guarda solo la nota, sin tocar el resultado. Así, guardar lo que se escribió no puede
+     * pisar un resultado que el usuario eligió justo antes y que todavía no se volvió a leer.
+     */
+    @Query(
+        """
+        UPDATE item_results
+        SET note = :note, updatedAt = :updatedAt
+        WHERE id = :itemResultId
+        """
+    )
+    suspend fun updateItemNote(
+        itemResultId: Long,
+        note: String?,
+        updatedAt: Long,
+    ): Int
+
+    /**
+     * Estado ("IN_PROGRESS" / "FINISHED") de la inspección a la que pertenece un ítem,
+     * o `null` si el ítem no existe. Sirve para no modificar una inspección finalizada.
+     */
+    @Query(
+        """
+        SELECT inspections.status FROM item_results
+        JOIN inspections ON inspections.clientUuid = item_results.inspectionId
+        WHERE item_results.id = :itemResultId
+        """
+    )
+    suspend fun getInspectionStatusOfItem(itemResultId: Long): String?
+
     /** Solo cambia inspecciones "En curso": una finalizada es de solo lectura (R6). */
     @Query(
         """
