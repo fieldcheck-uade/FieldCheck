@@ -16,6 +16,7 @@ datastore = "1.1.7"
 coroutines = "1.11.0"
 kotlinxSerialization = "1.11.0"
 coil = "3.6.3"
+exifinterface = "1.4.2"
 retrofit = "3.0.0"
 okhttp = "5.5.1"
 work = "2.12.0"
@@ -64,6 +65,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 # Carga de imágenes (miniaturas de las fotos de evidencia)
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 # Red: cliente HTTP de la API (RF03)
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }

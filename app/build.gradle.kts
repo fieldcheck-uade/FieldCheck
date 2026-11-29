@@ -109,6 +109,10 @@ dependencies {
     // Coil: muestra las fotos de evidencia guardadas en el teléfono
     implementation(libs.coil.compose)
 
+    // ExifInterface de AndroidX: lee la orientación de la foto igual en todas las versiones de
+    // Android (la del sistema tiene errores en las versiones viejas que soporta minSdk 26).
+    implementation(libs.androidx.exifinterface)
+
     // Tests unitarios (JVM, sin emulador)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
