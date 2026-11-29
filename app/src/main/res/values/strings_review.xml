@@ -7,7 +7,6 @@
     <string name="review_problem_without_result">Sin completar</string>
     <string name="review_problem_not_complies_without_evidence">No cumple sin evidencia</string>
     <string name="review_item_has_photos">Tiene fotos</string>
-    <string name="review_item_number">Ítem %1$d</string>
     <string name="review_edit_item_action">Editar el ítem %1$d</string>
 
     <!-- Diálogo de confirmación -->

@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- P3 · Ejecución de la inspección -->
     <string name="execution_see_all_items">Ver todos los ítems</string>
     <string name="execution_progress">Ítem %1$d de %2$d</string>
@@ -6,7 +6,8 @@
     <string name="execution_note_label">Nota (opcional)</string>
     <string name="execution_note_placeholder">Escribí lo que observaste</string>
     <string name="execution_add_photo">Agregar foto</string>
-    <string name="execution_photo_description">Foto %1$d de %2$d del ítem %3$d</string>
+    <!-- Sin plural: después del número viene "del", no una palabra que cambie con la cantidad. -->
+    <string name="execution_photo_description" tools:ignore="PluralsCandidate">Foto %1$d de %2$d del ítem %3$d</string>
     <string name="execution_evidence_warning">Agregá una nota o una foto como evidencia.</string>
     <string name="execution_previous">Anterior</string>
     <string name="execution_next">Siguiente</string>

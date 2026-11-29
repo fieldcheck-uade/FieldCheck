@@ -28,7 +28,10 @@
     <string name="history_new_inspection">Nueva inspección</string>
     <string name="history_section_in_progress">En curso</string>
     <string name="history_section_finished">Finalizadas</string>
-    <string name="history_progress">%1$d de %2$d ítems</string>
+    <plurals name="history_progress">
+        <item quantity="one">%1$d de %2$d ítem</item>
+        <item quantity="other">%1$d de %2$d ítems</item>
+    </plurals>
     <string name="history_card_subtitle">%1$s · %2$s</string>
     <string name="history_empty_title">Todavía no hay inspecciones</string>
     <string name="history_empty_description">Creá la primera con el botón de abajo.</string>
