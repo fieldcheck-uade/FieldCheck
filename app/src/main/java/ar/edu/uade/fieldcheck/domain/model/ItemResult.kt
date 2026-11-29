@@ -54,6 +54,9 @@ data class ItemResult(
  *
  * La foto no se guarda en la base: [filePath] apunta al archivo en el almacenamiento interno.
  * [latitude] y [longitude] son `null` si no se pudo (o no se quiso) guardar la ubicación.
+ *
+ * @property isFileMissing al sincronizar se encontró que el archivo ya no estaba en el teléfono
+ *   (por ejemplo, se borraron los datos de la app a mano). La inspección se sube igual, sin esta foto.
  */
 data class Evidence(
     val clientUuid: String,
@@ -61,6 +64,7 @@ data class Evidence(
     val capturedAt: Long,
     val latitude: Double?,
     val longitude: Double?,
+    val isFileMissing: Boolean = false,
 ) {
 
     /** La miniatura muestra un ícono de ubicación solo si hay coordenadas. */

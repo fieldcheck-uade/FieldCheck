@@ -119,6 +119,7 @@ object InspectionMapper {
             capturedAt = entity.capturedAt,
             latitude = entity.latitude,
             longitude = entity.longitude,
+            isFileMissing = entity.syncStatus == "MISSING",
         )
     }
 

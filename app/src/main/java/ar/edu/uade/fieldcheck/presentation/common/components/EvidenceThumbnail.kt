@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +66,16 @@ fun EvidenceThumbnail(
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(72.dp),
         )
+
+        // El archivo ya no está en el teléfono: en vez de un cuadro vacío, un ícono que lo explica.
+        if (evidence.isFileMissing) {
+            Icon(
+                imageVector = Icons.Filled.BrokenImage,
+                contentDescription = stringResource(R.string.evidence_file_missing),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
 
         if (evidence.hasLocation()) {
             LocationBadge(modifier = Modifier.align(Alignment.BottomEnd))

@@ -220,6 +220,7 @@ private fun DetailContentList(
             SyncStatusCard(
                 syncStatus = inspection.syncStatus,
                 lastSyncError = content.lastSyncError,
+                missingPhotos = content.missingPhotos,
                 onRetryClick = onRetrySyncClick,
             )
         }
@@ -399,6 +400,7 @@ private fun previewContent(syncStatus: SyncStatus, lastSyncError: String?): Deta
         counts = ResultCounts(complies = 16, notComplies = 3, notApplicable = 1, pending = 0),
         notCompliesItems = listOf(firstItem, secondItem),
         lastSyncError = lastSyncError,
+        missingPhotos = 0,
     )
 }
 

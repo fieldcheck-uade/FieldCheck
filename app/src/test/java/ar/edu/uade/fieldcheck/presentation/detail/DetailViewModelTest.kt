@@ -103,6 +103,20 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `counts the photos that could not be uploaded because their file was gone`() = runTest {
+        val repository = FakeInspectionRepository()
+        val lost = createTestEvidence(clientUuid = "lost").copy(isFileMissing = true)
+        val kept = createTestEvidence(clientUuid = "kept")
+        val item = createTestItemResult(position = 0, result = ItemResultValue.NOT_COMPLIES, evidence = listOf(lost, kept))
+        val detail = createFinishedDetail(items = listOf(item), syncStatus = SyncStatus.SYNCED)
+        repository.emitDetail(inspectionId, Resource.Success(detail))
+
+        val viewModel = createViewModel(repository)
+
+        assertEquals(1, currentContent(viewModel).missingPhotos)
+    }
+
+    @Test
     fun `shows the failed state with the reason in plain language`() = runTest {
         val repository = FakeInspectionRepository()
         val detail = createFinishedDetail(

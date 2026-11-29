@@ -42,6 +42,7 @@ data class DetailContent(
     val counts: ResultCounts,
     val notCompliesItems: List<ItemResult>,
     val lastSyncError: String?,
+    val missingPhotos: Int,
 )
 
 /**
@@ -209,6 +210,7 @@ class DetailViewModel @Inject constructor(
             counts = counts,
             notCompliesItems = notCompliesItems,
             lastSyncError = detail.lastSyncError,
+            missingPhotos = detail.countMissingPhotos(),
         )
     }
 

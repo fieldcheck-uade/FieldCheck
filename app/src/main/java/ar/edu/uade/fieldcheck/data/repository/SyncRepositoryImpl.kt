@@ -60,15 +60,19 @@ class SyncRepositoryImpl @Inject constructor(
         for (itemWithEvidence in row.items) {
             val item = itemWithEvidence.itemResult
             for (evidence in itemWithEvidence.evidence) {
-                if (evidence.syncStatus == "SYNCED") {
+                // Ya subida, o ya se sabe que su archivo no está: no hay nada que mandar.
+                if (evidence.syncStatus == "SYNCED" || evidence.syncStatus == "MISSING") {
                     continue
                 }
 
                 val photo = File(evidence.filePath)
                 if (!photo.exists()) {
-                    return SyncResult.PermanentError(
-                        "Falta el archivo de una foto del ítem ${item.position + 1}. Eliminala y volvé a sacarla.",
-                    )
+                    // El archivo ya no está (por ejemplo, se borraron los datos de la app). No va a
+                    // volver, así que reintentar no sirve: se marca la foto y la inspección se sube
+                    // igual. Si no, quedaría trabada en "Error" para siempre, porque una inspección
+                    // finalizada no se puede editar para sacar la foto. El detalle avisa cuántas faltan.
+                    evidenceDao.markMissing(evidence.clientUuid)
+                    continue
                 }
 
                 val photoResult = remoteDataSource.uploadEvidence(

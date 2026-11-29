@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -66,6 +67,7 @@ private data class SyncCardStyle(
  * Es una región dinámica: TalkBack anuncia el cambio de estado (criterio A6).
  *
  * @param lastSyncError motivo del error; si falta se muestra un texto genérico.
+ * @param missingPhotos fotos que no se subieron porque su archivo ya no estaba en el teléfono.
  * @param onRetryClick solo se usa en el estado de error.
  */
 @Composable
@@ -74,6 +76,7 @@ fun SyncStatusCard(
     lastSyncError: String?,
     onRetryClick: () -> Unit,
     modifier: Modifier = Modifier,
+    missingPhotos: Int = 0,
 ) {
     val style = syncCardStyleOf(syncStatus, lastSyncError)
 
@@ -108,6 +111,15 @@ fun SyncStatusCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+
+            if (missingPhotos > 0) {
+                Text(
+                    text = pluralStringResource(R.plurals.detail_sync_missing_photos, missingPhotos, missingPhotos),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
 
             val showRetry = syncStatus == SyncStatus.FAILED
             if (showRetry) {
@@ -206,6 +218,7 @@ private fun SyncStatusCardPreview() {
         ) {
             SyncStatusCard(syncStatus = SyncStatus.PENDING, lastSyncError = null, onRetryClick = {})
             SyncStatusCard(syncStatus = SyncStatus.SYNCED, lastSyncError = null, onRetryClick = {})
+            SyncStatusCard(syncStatus = SyncStatus.SYNCED, lastSyncError = null, onRetryClick = {}, missingPhotos = 1)
             SyncStatusCard(
                 syncStatus = SyncStatus.FAILED,
                 lastSyncError = "El servidor no respondió después de varios intentos.",
