@@ -60,20 +60,21 @@ fun EvidenceThumbnail(
                 this.contentDescription = contentDescription
             },
     ) {
-        AsyncImage(
-            model = File(evidence.filePath),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(72.dp),
-        )
-
-        // El archivo ya no está en el teléfono: en vez de un cuadro vacío, un ícono que lo explica.
+        // El archivo ya no está en el teléfono: un ícono que lo explica en lugar de la foto.
+        // No se intenta cargarla: Coil podría mostrar una copia vieja de su caché en memoria.
         if (evidence.isFileMissing) {
             Icon(
                 imageVector = Icons.Filled.BrokenImage,
                 contentDescription = stringResource(R.string.evidence_file_missing),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.Center),
+            )
+        } else {
+            AsyncImage(
+                model = File(evidence.filePath),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(72.dp),
             )
         }
 
