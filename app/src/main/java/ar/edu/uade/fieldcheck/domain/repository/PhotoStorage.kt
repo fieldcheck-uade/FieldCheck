@@ -30,4 +30,12 @@ interface PhotoStorage {
      * Respeta la orientación con la que se sacó la foto.
      */
     suspend fun compressPhoto(filePath: String): Resource<Unit>
+
+    /**
+     * Dirección `content://` para compartir la foto con otra app (por ejemplo, adjuntarla al
+     * resumen). Es un String para que el dominio no dependa de `android.net.Uri`.
+     *
+     * @return la dirección, o `null` si el archivo ya no está en el teléfono.
+     */
+    suspend fun shareableUri(filePath: String): String?
 }
