@@ -4,7 +4,7 @@ App Android para hacer **inspecciones de campo guiadas por checklist**. Por cada
 
 Trabajo Práctico Obligatorio de **Desarrollo de Aplicaciones I** (UADE).
 
-> **Estado actual:** Etapa 2, entrega final de implementación. Los cuatro requisitos funcionales comprometidos (RF01 a RF04) están implementados y probados de punta a punta en un emulador contra el backend.
+> **Estado actual:** Etapa 2, entrega final de implementación. Los cuatro requisitos funcionales comprometidos (RF01 a RF04) están implementados y probados de punta a punta en un emulador contra el backend (ver [Verificación de punta a punta](#verificación-de-punta-a-punta)).
 >
 > La documentación de la Etapa 1 (preentrega aprobada) está en [`docs/preentrega.md`](docs/preentrega.md). Lo que cambió desde entonces se explica en [Cambios respecto de la preentrega](#cambios-respecto-de-la-preentrega).
 
@@ -53,7 +53,7 @@ Cada pantalla contempla los estados que pide la consigna (7.3): **carga** (esque
 | RNF05 Uso con una mano | ✅ Las acciones principales están en la zona del pulgar, un toque por resultado y se retoma en el primer ítem sin completar. |
 | RNF06 Accesibilidad | ⚠️ Implementado: íconos con descripción, estado con ícono + texto, áreas táctiles de 48 dp. **Falta** la pasada con Accessibility Scanner y TalkBack. |
 | RNF07 Fotos redimensionadas | ✅ Al guardarla, cada foto se reduce a 1600 px de lado mayor (JPEG calidad 80), respetando la orientación. Verificado en el emulador: una foto de 1440 × 1920 se guarda y se sube en 1200 × 1600. |
-| RNF08 Privacidad y seguridad | ✅ Las fotos quedan en el almacenamiento interno, sin permisos de almacenamiento ni backup automático. La API key está fuera del código y el log de red existe solo en debug. |
+| RNF08 Privacidad y seguridad | ✅ Las fotos quedan en el almacenamiento interno, sin permisos de almacenamiento, sin backup automático y sin pasar a otro teléfono al migrar (`data_extraction_rules.xml`). La API key está fuera del código y el log de red existe solo en debug. |
 | RNF09 Batería | ✅ La sincronización corre solo con red. La ubicación no se implementó, así que no se usan sensores. |
 | RNF10 Compatibilidad | ⚠️ `minSdk 26`. Probado en un emulador con la última API; **falta** probar en API 26. |
 | RNF11 Testabilidad | ✅ El dominio no importa Android. Todos los casos de uso y ViewModels tienen tests (`./gradlew testDebugUnitTest`). |
@@ -93,10 +93,18 @@ fieldcheck.apiKey=dev-api-key
 
 En debug, la app solo permite HTTP sin cifrar hacia `10.0.2.2` y `localhost` (`app/src/debug/res/xml/network_security_config.xml`). Para usar un teléfono físico hay que agregar ahí la IP de la computadora y usarla en `fieldcheck.apiBaseUrl`.
 
+**Si las plantillas del servidor no aparecen.** Probablemente otro programa de la computadora usa el puerto 8000. Docker atiende por IPv6, pero el emulador entra por IPv4 y llega a ese otro servidor, que contesta `404` en `/templates` (se ve en Logcat, filtrando por `OkHttp`). Para verificarlo:
+
+```bash
+lsof -nP -iTCP:8000 -sTCP:LISTEN   # tiene que aparecer solo Docker
+```
+
+La solución es cerrar ese programa, o publicar el backend en otro puerto (en `docker-compose.yml`, `"8001:8000"`) y poner `fieldcheck.apiBaseUrl=http://10.0.2.2:8001/` en `local.properties`.
+
 ### 3. Tests
 
 ```bash
-./gradlew testDebugUnitTest            # app: 152 tests unitarios, sin emulador
+./gradlew testDebugUnitTest            # app: 178 tests unitarios, sin emulador
 cd backend && python -m pytest         # backend: 15 tests (ver backend/README.md)
 ```
 
@@ -108,6 +116,18 @@ cd backend && python -m pytest         # backend: 15 tests (ver backend/README.m
 4. Completar el resto y finalizar. En el detalle se ve **"Pendiente de subir"**.
 5. Desactivar el modo avión. Sin tocar nada, pasa a **"Sincronizada"**. En `http://localhost:8000/docs` → `GET /inspections/{client_uuid}` se ven los ítems y las fotos.
 6. Tocar "Compartir" para mandar el resumen por cualquier app.
+
+### Verificación de punta a punta
+
+Última verificación: 29/11/2026, emulador Pixel 9a (API 36) contra el backend en Docker, con la app instalada desde cero.
+
+| Escenario | Resultado |
+|---|---|
+| Guion de la demo (pasos 1 a 6) | ✅ Al arrancar con red, las plantillas del servidor reemplazan a las de ejemplo. En modo avión se crea la inspección, se bloquea la finalización con un "No cumple" sin evidencia, se agrega una foto con la cámara del sistema y una nota, y se finaliza ("Pendiente de subir"). Al volver la red pasa sola a "Sincronizada" en unos 5 s. En el servidor queda una sola vez, con los 5 ítems, la nota y la foto reducida a 1200 × 1600. "Compartir" arma el resumen completo. |
+| Error permanente y "Reintentar" (RF03) | ✅ Con una API key inválida en el servidor queda "No se pudo subir" con el motivo y no se reintenta sola. Con la key correcta, "Reintentar" la sube. |
+| Foto cuyo archivo ya no está | ✅ La inspección se sube igual y el detalle avisa "1 foto no se subió porque ya no estaba en el teléfono". |
+| Retomar y navegar | ✅ Una inspección en curso se retoma en el primer ítem sin completar. "Cumple" y "N/A" avanzan solos. "Atrás" vuelve al historial. |
+| Persistencia | ✅ Las inspecciones y el modo oscuro se conservan al cerrar la app y al actualizarla. Si Android cierra el proceso, la app vuelve a la pantalla donde estaba. |
 
 ## Arquitectura final
 
