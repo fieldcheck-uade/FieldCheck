@@ -48,13 +48,13 @@ data class DetailContent(
  * Eventos que pasan una sola vez (no son estado): si se guardaran en el estado,
  * la hoja de compartir se volvería a abrir al rotar la pantalla.
  */
-sealed interface DetailEffect {
+sealed interface DetailEvent {
 
     /** Abrir la hoja de compartir de Android con este texto (regla R7). */
-    data class ShareSummary(val text: String) : DetailEffect
+    data class ShareSummary(val text: String) : DetailEvent
 
     /** Mostrar un mensaje corto (Snackbar), por ejemplo si falló "Reintentar". */
-    data class ShowMessage(val message: String) : DetailEffect
+    data class ShowMessage(val message: String) : DetailEvent
 }
 
 /**
@@ -67,7 +67,7 @@ sealed interface DetailEffect {
  * 4. Informar si hay conexión, para mostrar el banner "Sin conexión" (docs/pantallas.md, P5 · Offline).
  *
  * Abrir la hoja de compartir necesita un `Context` de Android, así que el ViewModel
- * no lo hace: emite un [DetailEffect.ShareSummary] y la pantalla se encarga.
+ * no lo hace: emite un [DetailEvent.ShareSummary] y la pantalla se encarga.
  */
 @HiltViewModel
 class DetailViewModel @Inject constructor(
@@ -89,11 +89,11 @@ class DetailViewModel @Inject constructor(
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
     /**
-     * Efectos de una sola vez. Un Channel entrega cada uno una sola vez y, si la pantalla no está
+     * Eventos de una sola vez. Un Channel entrega cada uno una sola vez y, si la pantalla no está
      * escuchando (por ejemplo, mientras se rota), lo guarda hasta que vuelva.
      */
-    private val _effects = Channel<DetailEffect>(Channel.BUFFERED)
-    val effects: Flow<DetailEffect> = _effects.receiveAsFlow()
+    private val _events = Channel<DetailEvent>(Channel.BUFFERED)
+    val events: Flow<DetailEvent> = _events.receiveAsFlow()
 
     /**
      * Último detalle leído. Lo guardamos completo (y no solo [DetailContent]) porque
@@ -165,7 +165,7 @@ class DetailViewModel @Inject constructor(
 
         val summary = buildInspectionSummary(detail)
         viewModelScope.launch {
-            _effects.send(DetailEffect.ShareSummary(summary))
+            _events.send(DetailEvent.ShareSummary(summary))
         }
     }
 
@@ -195,7 +195,7 @@ class DetailViewModel @Inject constructor(
             }
 
             is Resource.Error -> {
-                _effects.send(DetailEffect.ShowMessage(result.message))
+                _events.send(DetailEvent.ShowMessage(result.message))
             }
         }
     }
