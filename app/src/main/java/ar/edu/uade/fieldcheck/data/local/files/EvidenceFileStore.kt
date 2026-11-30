@@ -76,6 +76,21 @@ class EvidenceFileStore @Inject constructor(
         }
     }
 
+    /**
+     * La misma dirección del FileProvider que usa la cámara: solo sirve para archivos de
+     * `files/evidence/` y no expone la ruta real del archivo.
+     */
+    override suspend fun shareableUri(filePath: String): String? {
+        return withContext(Dispatchers.IO) {
+            val file = File(filePath)
+            if (!isInsideEvidenceDirectory(file) || !file.exists()) {
+                null
+            } else {
+                FileProvider.getUriForFile(context, getAuthority(), file).toString()
+            }
+        }
+    }
+
     override suspend fun compressPhoto(filePath: String): Resource<Unit> {
         // Decodificar y comprimir una imagen es trabajo de CPU: fuera del hilo principal.
         return withContext(Dispatchers.Default) {

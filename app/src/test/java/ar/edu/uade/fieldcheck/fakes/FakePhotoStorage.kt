@@ -34,6 +34,16 @@ class FakePhotoStorage : PhotoStorage {
         return true
     }
 
+    /** Rutas de fotos que "ya no están en el teléfono": [shareableUri] devuelve `null` para ellas. */
+    val missingFilePaths = mutableSetOf<String>()
+
+    override suspend fun shareableUri(filePath: String): String? {
+        if (filePath in missingFilePaths) {
+            return null
+        }
+        return "content://ar.edu.uade.fieldcheck.fileprovider/evidence/" + filePath.substringAfterLast('/')
+    }
+
     override suspend fun compressPhoto(filePath: String): Resource<Unit> {
         compressedFilePaths.add(filePath)
         return compressResult

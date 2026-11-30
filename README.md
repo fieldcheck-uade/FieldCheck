@@ -28,7 +28,7 @@ Detalle completo en [`docs/preentrega.md`](docs/preentrega.md), puntos 2 a 7.
 | **P2 · Nueva inspección** | Elegir una plantilla de la caché (con la antigüedad de la última descarga), escribir el sitio y empezar. Funciona sin conexión. |
 | **P3 · Ejecución** | Recorrer los ítems de a uno: marcar Cumple / No cumple / N/A con un toque, escribir una nota y sacar fotos con la cámara del sistema. Cada foto guarda dónde se sacó (si el usuario da permiso de ubicación). Cada cambio se guarda al instante. |
 | **P4 · Revisión y finalización** | Ver el resumen y los ítems que faltan. No deja finalizar si hay ítems sin resultado o un "No cumple" sin nota ni foto, y lleva directo al ítem que falta. |
-| **P5 · Detalle** | Ver la inspección finalizada (solo lectura) con sus fotos, el estado de sincronización y el motivo si falló, con un botón "Reintentar". Compartir un resumen en texto con cualquier app. |
+| **P5 · Detalle** | Ver la inspección finalizada (solo lectura) con sus fotos, el estado de sincronización y el motivo si falló, con un botón "Reintentar". Compartir con cualquier app un resumen en texto **con las fotos de los ítems "No cumple" adjuntas**. |
 | **Sincronización** | Al finalizar, la inspección queda "Pendiente" y se sube sola (datos y fotos) en cuanto hay red, aunque la app esté cerrada. Las plantillas también se actualizan desde el servidor. |
 
 Cada pantalla contempla los estados que pide la consigna (7.3): **carga** (esqueletos), **contenido**, **vacío** (con la acción para salir de él), **error** (qué pasó y "Reintentar") y **sin conexión** (banner que no bloquea nada, porque todo funciona offline). La cámara la maneja la app de cámara del sistema, así que no hace falta el permiso `CAMERA`; si el teléfono no tiene una, se avisa en lugar de cerrarse. El único permiso que se pide es el de **ubicación**, recién al tocar "Agregar foto" por primera vez, y es opcional: si se rechaza, la foto se guarda igual sin ubicación y se avisa.
@@ -123,6 +123,7 @@ cd backend && python -m pytest         # backend: 15 tests (ver backend/README.m
 
 | Escenario | Resultado |
 |---|---|
+| Compartir con fotos | ✅ En una inspección con 3 fotos en ítems "No cumple", la hoja de compartir dice "Sharing 3 images" con el resumen. Messages recibió las 3 fotos y el texto, lo que confirma que el permiso de lectura temporal funciona. |
 | Guion de la demo (pasos 1 a 6) | ✅ Al arrancar con red, las plantillas del servidor reemplazan a las de ejemplo. En modo avión se crea la inspección, se bloquea la finalización con un "No cumple" sin evidencia, se agrega una foto con la cámara del sistema y una nota, y se finaliza ("Pendiente de subir"). Al volver la red pasa sola a "Sincronizada" en unos 5 s. En el servidor queda una sola vez, con los 5 ítems, la nota y la foto reducida a 1200 × 1600. "Compartir" arma el resumen completo. |
 | Error permanente y "Reintentar" (RF03) | ✅ Con una API key inválida en el servidor queda "No se pudo subir" con el motivo y no se reintenta sola. Con la key correcta, "Reintentar" la sube. |
 | Foto cuyo archivo ya no está | ✅ La inspección se sube igual y el detalle avisa "1 foto no se subió porque ya no estaba en el teléfono". |
@@ -268,7 +269,7 @@ La consigna permite cambios durante el desarrollo siempre que se puedan justific
 - **Solo para desarrollo:** no hay una URL de producción con HTTPS ni firma de release. La app de debug habla HTTP solo con el backend local.
 - **Plantillas de ejemplo distintas a las del servidor:** las cuatro de la primera apertura sin conexión no son las mismas que las tres del backend. Al primer contacto con el servidor se reemplazan, y las inspecciones ya creadas no se ven afectadas porque guardan su propia copia de los textos.
 - **Las plantillas se administran en el servidor** y no se editan desde la app.
-- **No hay exportación a PDF:** el resumen se comparte como texto, sin fotos adjuntas.
+- **No hay exportación a PDF:** el resumen se comparte como texto con las fotos de los "No cumple" adjuntas. Algunas apps (por ejemplo, WhatsApp) pueden mostrar el texto y las fotos como mensajes separados.
 - **Una inspección finalizada no se puede editar.**
 - **Verificaciones manuales pendientes:** Accessibility Scanner y TalkBack (RNF06), y la prueba en un emulador con API 26 (RNF10).
 

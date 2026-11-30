@@ -13,10 +13,13 @@ import ar.edu.uade.fieldcheck.domain.model.ResultCounts
 import ar.edu.uade.fieldcheck.domain.model.SyncStatus
 import ar.edu.uade.fieldcheck.domain.usecase.BuildInspectionSummaryUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.GetInspectionDetailUseCase
+import ar.edu.uade.fieldcheck.domain.usecase.GetSharePhotosUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.ObserveConnectivityUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.RetrySyncUseCase
 import ar.edu.uade.fieldcheck.fakes.FakeInspectionRepository
 import ar.edu.uade.fieldcheck.fakes.FakeNetworkMonitor
+import ar.edu.uade.fieldcheck.fakes.FakePhotoStorage
+import ar.edu.uade.fieldcheck.fakes.FakeSyncScheduler
 import ar.edu.uade.fieldcheck.fakes.createTestClock
 import ar.edu.uade.fieldcheck.fakes.createTestDetail
 import ar.edu.uade.fieldcheck.fakes.createTestEvidence
@@ -35,7 +38,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import ar.edu.uade.fieldcheck.fakes.FakeSyncScheduler
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailViewModelTest {
@@ -172,6 +174,24 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `share attaches the photos of the not complies items`() = runTest {
+        val repository = FakeInspectionRepository()
+        val photo = createTestEvidence(clientUuid = "photo-1", filePath = "/files/evidence/tablero.jpg")
+        val detail = createFinishedDetail(
+            items = listOf(createTestItemResult(position = 0, result = ItemResultValue.NOT_COMPLIES, evidence = listOf(photo))),
+        )
+        repository.emitDetail(inspectionId, Resource.Success(detail))
+        val viewModel = createViewModel(repository)
+
+        viewModel.events.test {
+            viewModel.onShareClick()
+
+            val event = awaitItem() as DetailEvent.ShareSummary
+            assertEquals(listOf("content://ar.edu.uade.fieldcheck.fileprovider/evidence/tablero.jpg"), event.photoUris)
+        }
+    }
+
+    @Test
     fun `share emits a one shot event with the summary text`() = runTest {
         val repository = FakeInspectionRepository()
         val detail = createFinishedDetail(
@@ -281,6 +301,7 @@ class DetailViewModelTest {
             getInspectionDetail = GetInspectionDetailUseCase(repository),
             retrySync = RetrySyncUseCase(repository, FakeSyncScheduler()),
             buildInspectionSummary = BuildInspectionSummaryUseCase(clock),
+            getSharePhotos = GetSharePhotosUseCase(FakePhotoStorage()),
             observeConnectivity = ObserveConnectivityUseCase(networkMonitor),
         )
     }

@@ -14,9 +14,11 @@ import ar.edu.uade.fieldcheck.domain.model.ResultCounts
 import ar.edu.uade.fieldcheck.domain.model.SyncStatus
 import ar.edu.uade.fieldcheck.domain.usecase.BuildInspectionSummaryUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.GetInspectionDetailUseCase
+import ar.edu.uade.fieldcheck.domain.usecase.GetSharePhotosUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.ObserveConnectivityUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.RetrySyncUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +27,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * Lo que dibuja P5 cuando la inspección se leyó bien.
@@ -52,7 +53,10 @@ data class DetailContent(
 sealed interface DetailEvent {
 
     /** Abrir la hoja de compartir de Android con este texto (regla R7). */
-    data class ShareSummary(val text: String) : DetailEvent
+    data class ShareSummary(
+        val text: String,
+        val photoUris: List<String> = emptyList(),
+    ) : DetailEvent
 
     /** Mostrar un mensaje corto (Snackbar), por ejemplo si falló "Reintentar". */
     data class ShowMessage(val message: String) : DetailEvent
@@ -76,6 +80,7 @@ class DetailViewModel @Inject constructor(
     private val getInspectionDetail: GetInspectionDetailUseCase,
     private val retrySync: RetrySyncUseCase,
     private val buildInspectionSummary: BuildInspectionSummaryUseCase,
+    private val getSharePhotos: GetSharePhotosUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
 ) : ViewModel() {
 
@@ -166,7 +171,9 @@ class DetailViewModel @Inject constructor(
 
         val summary = buildInspectionSummary(detail)
         viewModelScope.launch {
-            _events.send(DetailEvent.ShareSummary(summary))
+            // Junto con el texto van las fotos de los "No cumple", para que quien lo recibe las vea.
+            val photoUris = getSharePhotos(detail)
+            _events.send(DetailEvent.ShareSummary(text = summary, photoUris = photoUris))
         }
     }
 
