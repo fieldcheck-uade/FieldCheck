@@ -1,8 +1,10 @@
 package ar.edu.uade.fieldcheck.domain.usecase
 
 import ar.edu.uade.fieldcheck.core.model.Resource
+import ar.edu.uade.fieldcheck.domain.model.GeoPoint
 import ar.edu.uade.fieldcheck.fakes.AddedEvidence
 import ar.edu.uade.fieldcheck.fakes.FakeInspectionRepository
+import ar.edu.uade.fieldcheck.fakes.FakeLocationProvider
 import ar.edu.uade.fieldcheck.fakes.FakePhotoStorage
 import ar.edu.uade.fieldcheck.fakes.createTestClock
 import kotlinx.coroutines.test.runTest
@@ -16,7 +18,7 @@ class EvidenceUseCasesTest {
     fun `add evidence reduces the photo and saves its path with the capture time`() = runTest {
         val repository = FakeInspectionRepository()
         val storage = FakePhotoStorage()
-        val useCase = AddEvidenceUseCase(repository, storage, createTestClock(9_000L))
+        val useCase = AddEvidenceUseCase(repository, storage, FakeLocationProvider(), createTestClock(9_000L))
 
         val result = useCase(itemResultId = 4L, filePath = "/files/evidence/a.jpg")
 
@@ -26,11 +28,36 @@ class EvidenceUseCasesTest {
     }
 
     @Test
+    fun `add evidence saves where the photo was taken`() = runTest {
+        val repository = FakeInspectionRepository()
+        val place = GeoPoint(latitude = -34.60372, longitude = -58.38159)
+        val location = FakeLocationProvider(location = place)
+        val useCase = AddEvidenceUseCase(repository, FakePhotoStorage(), location, createTestClock(9_000L))
+
+        useCase(itemResultId = 4L, filePath = "/files/evidence/a.jpg")
+
+        assertEquals(place, repository.addedEvidence.single().location)
+        assertEquals(1, location.locationRequests)
+    }
+
+    @Test
+    fun `without location permission the photo is saved anyway without coordinates`() = runTest {
+        val repository = FakeInspectionRepository()
+        val location = FakeLocationProvider(permissionGranted = false, location = GeoPoint(-34.6, -58.4))
+        val useCase = AddEvidenceUseCase(repository, FakePhotoStorage(), location, createTestClock(9_000L))
+
+        val result = useCase(itemResultId = 4L, filePath = "/files/evidence/a.jpg")
+
+        assertEquals(Resource.Success(Unit), result)
+        assertEquals(null, repository.addedEvidence.single().location)
+    }
+
+    @Test
     fun `a photo that cannot be reduced is not saved`() = runTest {
         val repository = FakeInspectionRepository()
         val storage = FakePhotoStorage()
         storage.compressResult = Resource.Error("No se pudo procesar la foto. Intentá sacarla de nuevo.")
-        val useCase = AddEvidenceUseCase(repository, storage, createTestClock(9_000L))
+        val useCase = AddEvidenceUseCase(repository, storage, FakeLocationProvider(), createTestClock(9_000L))
 
         val result = useCase(itemResultId = 4L, filePath = "/files/evidence/a.jpg")
 
@@ -41,7 +68,7 @@ class EvidenceUseCasesTest {
     @Test
     fun `add evidence without a file path is rejected`() = runTest {
         val repository = FakeInspectionRepository()
-        val useCase = AddEvidenceUseCase(repository, FakePhotoStorage(), createTestClock(9_000L))
+        val useCase = AddEvidenceUseCase(repository, FakePhotoStorage(), FakeLocationProvider(), createTestClock(9_000L))
 
         val result = useCase(itemResultId = 4L, filePath = " ")
 

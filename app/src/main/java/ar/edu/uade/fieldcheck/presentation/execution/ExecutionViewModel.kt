@@ -11,6 +11,7 @@ import ar.edu.uade.fieldcheck.domain.model.InspectionDetail
 import ar.edu.uade.fieldcheck.domain.model.ItemResult
 import ar.edu.uade.fieldcheck.domain.model.ItemResultValue
 import ar.edu.uade.fieldcheck.domain.usecase.AddEvidenceUseCase
+import ar.edu.uade.fieldcheck.domain.usecase.CheckLocationPermissionUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.DeleteEvidenceUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.DiscardPhotoUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.GetInspectionDetailUseCase
@@ -20,16 +21,16 @@ import ar.edu.uade.fieldcheck.domain.usecase.PreparePhotoCaptureUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.SaveItemNoteUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.SaveItemResultUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * ViewModel de la pantalla P3 · Ejecución de la inspección.
@@ -54,6 +55,7 @@ class ExecutionViewModel @Inject constructor(
     private val addEvidence: AddEvidenceUseCase,
     private val deleteEvidence: DeleteEvidenceUseCase,
     private val preparePhotoCapture: PreparePhotoCaptureUseCase,
+    private val checkLocationPermission: CheckLocationPermissionUseCase,
     private val discardPhoto: DiscardPhotoUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
 ) : ViewModel() {
@@ -399,14 +401,44 @@ class ExecutionViewModel @Inject constructor(
         viewModelScope.launch {
             when (val preparation = preparePhotoCapture()) {
                 is Resource.Success -> {
-                    rememberPendingPhoto(filePath = preparation.data.filePath, itemId = item.id)
-                    sendEvent(ExecutionEvent.OpenCamera(preparation.data.contentUri))
+                    val photo = preparation.data
+                    rememberPendingPhoto(filePath = photo.filePath, contentUri = photo.contentUri, itemId = item.id)
+                    openCameraAskingLocationFirstIfNeeded(photo.contentUri)
                 }
 
                 is Resource.Error -> {
                     sendEvent(ExecutionEvent.ShowError(preparation.message))
                 }
             }
+        }
+    }
+
+    /**
+     * Antes de la primera foto se pide permiso de ubicación, para guardar dónde se sacó.
+     * Se pide una sola vez por pantalla: si el usuario lo rechaza, no se lo vuelve a molestar
+     * en cada foto. Con o sin permiso, después se abre la cámara.
+     */
+    private fun openCameraAskingLocationFirstIfNeeded(contentUri: String) {
+        val alreadyAsked = savedStateHandle.get<Boolean>(KEY_ASKED_LOCATION_PERMISSION) == true
+        if (checkLocationPermission() || alreadyAsked) {
+            sendEvent(ExecutionEvent.OpenCamera(contentUri))
+            return
+        }
+        savedStateHandle[KEY_ASKED_LOCATION_PERMISSION] = true
+        sendEvent(ExecutionEvent.RequestLocationPermission)
+    }
+
+    /**
+     * El usuario respondió el pedido de ubicación: con o sin permiso, se abre la cámara.
+     * Si lo rechazó, se avisa recién al volver con la foto: un aviso ahora quedaría tapado por la cámara.
+     */
+    fun onLocationPermissionResult(granted: Boolean) {
+        if (!granted) {
+            savedStateHandle[KEY_EXPLAIN_NO_LOCATION] = true
+        }
+        val contentUri = savedStateHandle.get<String>(KEY_PENDING_PHOTO_URI)
+        if (contentUri != null) {
+            sendEvent(ExecutionEvent.OpenCamera(contentUri))
         }
     }
 
@@ -431,7 +463,7 @@ class ExecutionViewModel @Inject constructor(
             val saveResult = addEvidence(itemId, filePath)
             when (saveResult) {
                 is Resource.Success -> {
-                    sendEvent(ExecutionEvent.PhotoSaved)
+                    sendEvent(photoSavedEvent())
                 }
 
                 is Resource.Error -> {
@@ -461,13 +493,25 @@ class ExecutionViewModel @Inject constructor(
      * [SavedStateHandle] se restaura: por eso la foto pendiente se anota ahí y no en una variable.
      * Así la foto se guarda igual y no queda un archivo suelto en el teléfono (RNF02).
      */
-    private fun rememberPendingPhoto(filePath: String, itemId: Long) {
+    /** "Foto guardada", o la primera vez tras rechazar el permiso, "Foto guardada sin ubicación". */
+    private fun photoSavedEvent(): ExecutionEvent {
+        val explainNoLocation = savedStateHandle.get<Boolean>(KEY_EXPLAIN_NO_LOCATION) == true
+        if (explainNoLocation) {
+            savedStateHandle[KEY_EXPLAIN_NO_LOCATION] = false
+            return ExecutionEvent.PhotoSavedWithoutLocation
+        }
+        return ExecutionEvent.PhotoSaved
+    }
+
+    private fun rememberPendingPhoto(filePath: String, contentUri: String, itemId: Long) {
         savedStateHandle[KEY_PENDING_PHOTO_PATH] = filePath
+        savedStateHandle[KEY_PENDING_PHOTO_URI] = contentUri
         savedStateHandle[KEY_PENDING_PHOTO_ITEM_ID] = itemId
     }
 
     private fun forgetPendingPhoto() {
         savedStateHandle.remove<String>(KEY_PENDING_PHOTO_PATH)
+        savedStateHandle.remove<String>(KEY_PENDING_PHOTO_URI)
         savedStateHandle.remove<Long>(KEY_PENDING_PHOTO_ITEM_ID)
     }
 
@@ -593,6 +637,9 @@ class ExecutionViewModel @Inject constructor(
         /** Claves de la foto pendiente en el [SavedStateHandle] (ver [rememberPendingPhoto]). */
         private const val KEY_PENDING_PHOTO_PATH = "pendingPhotoPath"
         private const val KEY_PENDING_PHOTO_ITEM_ID = "pendingPhotoItemId"
+        private const val KEY_PENDING_PHOTO_URI = "pendingPhotoUri"
+        private const val KEY_ASKED_LOCATION_PERMISSION = "askedLocationPermission"
+        private const val KEY_EXPLAIN_NO_LOCATION = "explainNoLocation"
 
         private const val MESSAGE_NOT_FOUND = "No encontramos esta inspección."
         private const val MESSAGE_NO_ITEMS = "Esta inspección no tiene ítems."
