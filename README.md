@@ -24,7 +24,7 @@ Detalle completo en [`docs/preentrega.md`](docs/preentrega.md), puntos 2 a 7.
 
 | Pantalla | Qué permite hacer |
 |---|---|
-| **P1 · Historial** | Ver las inspecciones en curso y finalizadas, con su progreso ("3 de 12 ítems") y su estado de sincronización (Pendiente / Sincronizada / Error). Tocar una en curso la retoma en el primer ítem sin completar; tocar una finalizada abre su detalle. Botón de modo oscuro. |
+| **P1 · Historial** | Ver las inspecciones en curso y finalizadas, con su progreso ("3 de 12 ítems") y su estado de sincronización (Pendiente / Sincronizada / Error). Tocar una en curso la retoma en el primer ítem sin completar; tocar una finalizada abre su detalle. Una en curso creada por error se puede **descartar** desde su menú ⋮, con confirmación (borra sus resultados, notas y fotos). Botón de modo oscuro. |
 | **P2 · Nueva inspección** | Elegir una plantilla de la caché (con la antigüedad de la última descarga), escribir el sitio y empezar. Funciona sin conexión. |
 | **P3 · Ejecución** | Recorrer los ítems de a uno: marcar Cumple / No cumple / N/A con un toque, escribir una nota y sacar fotos con la cámara del sistema. Cada cambio se guarda al instante. |
 | **P4 · Revisión y finalización** | Ver el resumen y los ítems que faltan. No deja finalizar si hay ítems sin resultado o un "No cumple" sin nota ni foto, y lleva directo al ítem que falta. |
@@ -127,6 +127,7 @@ cd backend && python -m pytest         # backend: 15 tests (ver backend/README.m
 | Error permanente y "Reintentar" (RF03) | ✅ Con una API key inválida en el servidor queda "No se pudo subir" con el motivo y no se reintenta sola. Con la key correcta, "Reintentar" la sube. |
 | Foto cuyo archivo ya no está | ✅ La inspección se sube igual y el detalle avisa "1 foto no se subió porque ya no estaba en el teléfono". |
 | Retomar y navegar | ✅ Una inspección en curso se retoma en el primer ítem sin completar. "Cumple" y "N/A" avanzan solos. "Atrás" vuelve al historial. |
+| Descartar una inspección en curso | ✅ Desde el menú ⋮ de la tarjeta y con confirmación, la inspección desaparece y se muestra "Inspección descartada". En la base no quedan ítems ni fotos huérfanos (el CASCADE de Room funciona) y se borran los archivos de sus fotos. Las finalizadas no tienen menú. |
 | Persistencia | ✅ Las inspecciones y el modo oscuro se conservan al cerrar la app y al actualizarla. Si Android cierra el proceso, la app vuelve a la pantalla donde estaba. |
 
 ## Arquitectura final
@@ -236,6 +237,7 @@ Justificación de cada decisión y alternativas descartadas en `docs/preentrega.
 - **Idempotencia por `clientUuid`:** el teléfono genera el id de cada inspección y de cada foto. Reintentar un envío nunca duplica datos en el servidor.
 - **Errores transitorios y permanentes:** solo se reintenta automáticamente lo que puede andar más tarde (sin red, timeout, 5xx). Un 4xx no se arregla reintentando, así que se muestra con su motivo y queda en manos del usuario.
 - **Fotos marcadas de a una:** cada foto subida se marca como sincronizada, así un corte a mitad de la subida no obliga a mandar todas otra vez.
+- **Descartar solo inspecciones en curso:** una finalizada ya puede estar en el servidor; borrarla solo del teléfono dejaría dos versiones distintas. La regla está en `DiscardInspectionUseCase` y además en el `DELETE` (`AND status = 'IN_PROGRESS'`). Se pide confirmación porque no se puede deshacer.
 - **Regla de finalización en el dominio:** "No cumple" exige nota o foto, y se valida en el caso de uso, no en la pantalla. Así la regla no depende de por dónde se llegue a finalizar.
 - **Cámara del sistema en lugar de CameraX:** menos código y sin pedir el permiso `CAMERA`.
 - **Fotos reducidas al guardarlas, no al subirlas:** la foto se achica una sola vez, apenas vuelve de la cámara. Así ocupa menos lugar en el teléfono y cada reintento de subida manda el archivo chico. La regla está en `AddEvidenceUseCase`, y el procesamiento de la imagen (decodificar submuestreada, escalar, girar según el EXIF) en `EvidenceFileStore`.
