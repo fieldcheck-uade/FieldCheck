@@ -3,8 +3,9 @@ from sqlalchemy.orm import Session
 
 from app.models import Template, TemplateItem
 
-# Las mismas plantillas que carga la app (FakeData.kt), con los mismos ids,
-# para que la app y el servidor hablen de lo mismo mientras no haya un ABM de plantillas.
+# Plantillas de ejemplo del servidor. No son las mismas que trae la app para la primera apertura
+# sin conexión (TemplateSeeder.kt): apenas la app se conecta, reemplaza su caché por estas.
+# Las inspecciones ya creadas no cambian, porque guardan su propia copia de los textos.
 TEMPLATES = [
     (
         "tpl-obra",

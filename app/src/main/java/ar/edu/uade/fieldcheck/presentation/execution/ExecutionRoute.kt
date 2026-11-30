@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -164,7 +165,7 @@ private fun openCamera(
     contentUri: String,
     onCameraUnavailable: () -> Unit,
 ) {
-    val uri = Uri.parse(contentUri)
+    val uri = contentUri.toUri()
     try {
         cameraLauncher.launch(uri)
     } catch (exception: ActivityNotFoundException) {

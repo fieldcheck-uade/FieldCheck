@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12 o superior (RNF08): ningún dato de la app sale del teléfono por backup en la nube
+    ni al pasar a un teléfono nuevo. En esas versiones allowBackup="false" ya no alcanza para la
+    transferencia entre dispositivos, por eso se excluye todo explícitamente.
+    Las inspecciones y las fotos pueden tener datos sensibles y su copia es la del servidor.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>
