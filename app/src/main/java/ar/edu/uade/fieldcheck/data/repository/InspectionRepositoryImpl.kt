@@ -11,21 +11,22 @@ import ar.edu.uade.fieldcheck.data.local.entity.InspectionWithProgress
 import ar.edu.uade.fieldcheck.data.local.entity.ItemResultEntity
 import ar.edu.uade.fieldcheck.data.local.entity.TemplateItemEntity
 import ar.edu.uade.fieldcheck.data.mapper.InspectionMapper
+import ar.edu.uade.fieldcheck.domain.model.GeoPoint
 import ar.edu.uade.fieldcheck.domain.model.Inspection
 import ar.edu.uade.fieldcheck.domain.model.InspectionDetail
 import ar.edu.uade.fieldcheck.domain.model.ItemResultValue
 import ar.edu.uade.fieldcheck.domain.model.Template
 import ar.edu.uade.fieldcheck.domain.repository.InspectionRepository
 import ar.edu.uade.fieldcheck.domain.repository.PhotoStorage
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * Implementación del repositorio de inspecciones usando Room.
@@ -192,9 +193,14 @@ class InspectionRepositoryImpl @Inject constructor(
         return resultOfUpdate(updatedRows, notFoundMessage = ITEM_NOT_FOUND_MESSAGE)
     }
 
-    override suspend fun addEvidence(itemResultId: Long, filePath: String, capturedAt: Long): Resource<Unit> {
+    override suspend fun addEvidence(
+        itemResultId: Long,
+        filePath: String,
+        capturedAt: Long,
+        location: GeoPoint?,
+    ): Resource<Unit> {
         return runDatabaseWrite(errorMessage = "No se pudo guardar la foto. Intentá de nuevo.") {
-            insertEvidenceIfEditable(itemResultId, filePath, capturedAt)
+            insertEvidenceIfEditable(itemResultId, filePath, capturedAt, location)
         }
     }
 
@@ -202,6 +208,7 @@ class InspectionRepositoryImpl @Inject constructor(
         itemResultId: Long,
         filePath: String,
         capturedAt: Long,
+        location: GeoPoint?,
     ): Resource<Unit> {
         val notEditable = checkItemEditable(itemResultId)
         if (notEditable != null) {
@@ -212,9 +219,8 @@ class InspectionRepositoryImpl @Inject constructor(
             itemResultId = itemResultId,
             filePath = filePath,
             capturedAt = capturedAt,
-            // La ubicación no se captura en esta versión (ver "Limitaciones conocidas" del README).
-            latitude = null,
-            longitude = null,
+            latitude = location?.latitude,
+            longitude = location?.longitude,
             syncStatus = "PENDING",
         )
         evidenceDao.insertEvidence(evidence)

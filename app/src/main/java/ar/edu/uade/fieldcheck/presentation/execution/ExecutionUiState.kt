@@ -64,6 +64,15 @@ sealed interface ExecutionEvent {
     /** Ir a P4 · Revisión y finalización. */
     data class NavigateToReview(val inspectionId: String) : ExecutionEvent
 
+    /** Pedir permiso de ubicación (una vez) antes de abrir la cámara, para geoetiquetar la foto. */
+    data object RequestLocationPermission : ExecutionEvent
+
+    /**
+     * Primera foto después de rechazar el permiso de ubicación: "Foto guardada sin ubicación",
+     * con cómo activarla. Reemplaza a [PhotoSaved] esa vez.
+     */
+    data object PhotoSavedWithoutLocation : ExecutionEvent
+
     /** Abrir la cámara del sistema para que guarde la foto en [contentUri]. */
     data class OpenCamera(val contentUri: String) : ExecutionEvent
 

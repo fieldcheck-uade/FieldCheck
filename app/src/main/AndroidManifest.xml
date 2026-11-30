@@ -8,6 +8,12 @@
     <!-- Para subir las inspecciones y bajar las plantillas (RF03) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Para guardar dónde se sacó cada foto. Se pide recién al tocar "Agregar foto" y es opcional:
+         si se rechaza, la foto se guarda igual sin ubicación. Solo en primer plano, nunca en
+         segundo plano (RNF09): no se declara ACCESS_BACKGROUND_LOCATION. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- Sin backup (RNF08): las inspecciones pueden tener datos sensibles. allowBackup=false
          y backup_rules.xml cubren hasta Android 11; desde Android 12 lo cubre data_extraction_rules.xml. -->
     <application

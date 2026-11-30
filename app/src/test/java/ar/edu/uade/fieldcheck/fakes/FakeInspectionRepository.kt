@@ -2,6 +2,7 @@ package ar.edu.uade.fieldcheck.fakes
 
 import ar.edu.uade.fieldcheck.core.model.Resource
 import ar.edu.uade.fieldcheck.domain.model.Evidence
+import ar.edu.uade.fieldcheck.domain.model.GeoPoint
 import ar.edu.uade.fieldcheck.domain.model.Inspection
 import ar.edu.uade.fieldcheck.domain.model.InspectionDetail
 import ar.edu.uade.fieldcheck.domain.model.InspectionStatus
@@ -100,15 +101,20 @@ class FakeInspectionRepository(
         return writeResult
     }
 
-    override suspend fun addEvidence(itemResultId: Long, filePath: String, capturedAt: Long): Resource<Unit> {
-        addedEvidence.add(AddedEvidence(itemResultId = itemResultId, filePath = filePath, capturedAt = capturedAt))
+    override suspend fun addEvidence(
+        itemResultId: Long,
+        filePath: String,
+        capturedAt: Long,
+        location: GeoPoint?,
+    ): Resource<Unit> {
+        addedEvidence.add(AddedEvidence(itemResultId, filePath, capturedAt, location))
         if (writeResult is Resource.Success) {
             val newEvidence = Evidence(
                 clientUuid = "evidence-${addedEvidence.size}",
                 filePath = filePath,
                 capturedAt = capturedAt,
-                latitude = null,
-                longitude = null,
+                latitude = location?.latitude,
+                longitude = location?.longitude,
             )
             updateItem(itemResultId) { item -> item.copy(evidence = item.evidence + newEvidence) }
         }
@@ -176,7 +182,12 @@ data class SavedItemResult(val itemResultId: Long, val result: ItemResultValue?,
 
 data class SavedNote(val itemResultId: Long, val note: String?, val now: Long)
 
-data class AddedEvidence(val itemResultId: Long, val filePath: String, val capturedAt: Long)
+data class AddedEvidence(
+    val itemResultId: Long,
+    val filePath: String,
+    val capturedAt: Long,
+    val location: GeoPoint? = null,
+)
 
 data class FinalizedInspection(val inspectionId: String, val now: Long)
 

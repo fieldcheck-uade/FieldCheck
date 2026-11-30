@@ -5,10 +5,12 @@ import app.cash.turbine.test
 import ar.edu.uade.fieldcheck.core.model.Resource
 import ar.edu.uade.fieldcheck.core.model.UiState
 import ar.edu.uade.fieldcheck.core.navigation.NavArguments
+import ar.edu.uade.fieldcheck.domain.model.GeoPoint
 import ar.edu.uade.fieldcheck.domain.model.InspectionStatus
 import ar.edu.uade.fieldcheck.domain.model.ItemResult
 import ar.edu.uade.fieldcheck.domain.model.ItemResultValue
 import ar.edu.uade.fieldcheck.domain.usecase.AddEvidenceUseCase
+import ar.edu.uade.fieldcheck.domain.usecase.CheckLocationPermissionUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.DeleteEvidenceUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.DiscardPhotoUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.GetInspectionDetailUseCase
@@ -18,10 +20,11 @@ import ar.edu.uade.fieldcheck.domain.usecase.PreparePhotoCaptureUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.SaveItemNoteUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.SaveItemResultUseCase
 import ar.edu.uade.fieldcheck.fakes.FakeInspectionRepository
+import ar.edu.uade.fieldcheck.fakes.FakeLocationProvider
 import ar.edu.uade.fieldcheck.fakes.FakeNetworkMonitor
 import ar.edu.uade.fieldcheck.fakes.FakePhotoStorage
-import ar.edu.uade.fieldcheck.fakes.SavedNote
 import ar.edu.uade.fieldcheck.fakes.SavedItemResult
+import ar.edu.uade.fieldcheck.fakes.SavedNote
 import ar.edu.uade.fieldcheck.fakes.createTestClock
 import ar.edu.uade.fieldcheck.fakes.createTestDetail
 import ar.edu.uade.fieldcheck.fakes.createTestEvidence
@@ -50,6 +53,7 @@ class ExecutionViewModelTest {
 
     private lateinit var repository: FakeInspectionRepository
     private lateinit var photoStorage: FakePhotoStorage
+    private lateinit var locationProvider: FakeLocationProvider
     private lateinit var networkMonitor: FakeNetworkMonitor
 
     /**
@@ -61,6 +65,7 @@ class ExecutionViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         repository = FakeInspectionRepository()
         photoStorage = FakePhotoStorage()
+        locationProvider = FakeLocationProvider()
         networkMonitor = FakeNetworkMonitor()
     }
 
@@ -384,6 +389,68 @@ class ExecutionViewModelTest {
         assertTrue(photoStorage.deletedFilePaths.isEmpty())
     }
 
+    // --- Ubicación de las fotos ---
+
+    @Test
+    fun `without location permission the first photo asks for it before opening the camera`() = runTest {
+        givenItems(createTestItemResult(position = 0))
+        locationProvider.permissionGranted = false
+        locationProvider.location = GeoPoint(-34.6, -58.4)
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.onAddPhotoClick()
+            assertEquals(ExecutionEvent.RequestLocationPermission, awaitItem())
+
+            // El usuario acepta: se abre la cámara y la foto se guarda con la ubicación.
+            locationProvider.permissionGranted = true
+            viewModel.onLocationPermissionResult(granted = true)
+            assertEquals(ExecutionEvent.OpenCamera(photoStorage.contentUriOfCreatedPhoto()), awaitItem())
+
+            viewModel.onPhotoResult(success = true)
+            assertEquals(ExecutionEvent.PhotoSaved, awaitItem())
+        }
+        assertEquals(GeoPoint(-34.6, -58.4), repository.addedEvidence.single().location)
+    }
+
+    @Test
+    fun `a denied location permission is explained once and the camera opens anyway`() = runTest {
+        givenItems(createTestItemResult(position = 0))
+        locationProvider.permissionGranted = false
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.onAddPhotoClick()
+            assertEquals(ExecutionEvent.RequestLocationPermission, awaitItem())
+
+            viewModel.onLocationPermissionResult(granted = false)
+            assertEquals(ExecutionEvent.OpenCamera(photoStorage.contentUriOfCreatedPhoto()), awaitItem())
+
+            // El aviso llega al volver de la cámara: antes hubiera quedado tapado por ella.
+            viewModel.onPhotoResult(success = true)
+            assertEquals(ExecutionEvent.PhotoSavedWithoutLocation, awaitItem())
+
+            // La segunda foto no vuelve a pedir el permiso ni a repetir el aviso.
+            viewModel.onAddPhotoClick()
+            assertEquals(ExecutionEvent.OpenCamera(photoStorage.contentUriOfCreatedPhoto()), awaitItem())
+            viewModel.onPhotoResult(success = true)
+            assertEquals(ExecutionEvent.PhotoSaved, awaitItem())
+        }
+        assertTrue(repository.addedEvidence.all { photo -> photo.location == null })
+    }
+
+    @Test
+    fun `with location permission the camera opens directly`() = runTest {
+        givenItems(createTestItemResult(position = 0))
+        locationProvider.permissionGranted = true
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.onAddPhotoClick()
+            assertEquals(ExecutionEvent.OpenCamera(photoStorage.contentUriOfCreatedPhoto()), awaitItem())
+        }
+    }
+
     @Test
     fun `a cancelled camera discards the prepared photo file`() = runTest {
         givenItems(createTestItemResult(position = 0))
@@ -535,9 +602,10 @@ class ExecutionViewModelTest {
             getStartPosition = GetStartPositionUseCase(),
             saveItemResult = SaveItemResultUseCase(repository, clock),
             saveItemNote = SaveItemNoteUseCase(repository, clock),
-            addEvidence = AddEvidenceUseCase(repository, photoStorage, clock),
+            addEvidence = AddEvidenceUseCase(repository, photoStorage, locationProvider, clock),
             deleteEvidence = DeleteEvidenceUseCase(repository),
             preparePhotoCapture = PreparePhotoCaptureUseCase(photoStorage),
+            checkLocationPermission = CheckLocationPermissionUseCase(locationProvider),
             discardPhoto = DiscardPhotoUseCase(photoStorage),
             observeConnectivity = ObserveConnectivityUseCase(networkMonitor),
         )

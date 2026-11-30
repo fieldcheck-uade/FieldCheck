@@ -2,6 +2,7 @@ package ar.edu.uade.fieldcheck.presentation.execution.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -19,6 +20,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ar.edu.uade.fieldcheck.R
 import ar.edu.uade.fieldcheck.domain.model.Evidence
+import ar.edu.uade.fieldcheck.presentation.common.components.EvidenceLocationLabel
 import coil3.compose.AsyncImage
 import java.io.File
 
@@ -77,8 +79,20 @@ fun PhotoViewerDialog(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(R.string.execution_close))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EvidenceLocationLabel(
+                        evidence = evidence,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp),
+                    )
+                    TextButton(onClick = onDismiss) {
+                        Text(text = stringResource(R.string.execution_close))
+                    }
                 }
             }
         }

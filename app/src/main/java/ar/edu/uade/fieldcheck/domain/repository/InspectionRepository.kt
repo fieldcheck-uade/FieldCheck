@@ -1,6 +1,7 @@
 package ar.edu.uade.fieldcheck.domain.repository
 
 import ar.edu.uade.fieldcheck.core.model.Resource
+import ar.edu.uade.fieldcheck.domain.model.GeoPoint
 import ar.edu.uade.fieldcheck.domain.model.Inspection
 import ar.edu.uade.fieldcheck.domain.model.InspectionDetail
 import ar.edu.uade.fieldcheck.domain.model.ItemResultValue
@@ -55,8 +56,17 @@ interface InspectionRepository {
      */
     suspend fun saveItemNote(itemResultId: Long, note: String?, now: Long): Resource<Unit>
 
-    /** Agrega una foto, ya guardada en [filePath], como evidencia de un ítem. */
-    suspend fun addEvidence(itemResultId: Long, filePath: String, capturedAt: Long): Resource<Unit>
+    /**
+     * Agrega una foto, ya guardada en [filePath], como evidencia de un ítem.
+     *
+     * @param location dónde se sacó, o `null` si no se pudo obtener (la foto se guarda igual).
+     */
+    suspend fun addEvidence(
+        itemResultId: Long,
+        filePath: String,
+        capturedAt: Long,
+        location: GeoPoint?,
+    ): Resource<Unit>
 
     /** Borra una foto de evidencia: la fila de la base y el archivo. */
     suspend fun deleteEvidence(evidenceId: String): Resource<Unit>

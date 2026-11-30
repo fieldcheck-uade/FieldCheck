@@ -1,6 +1,7 @@
 package ar.edu.uade.fieldcheck.data.repository
 
 import ar.edu.uade.fieldcheck.core.model.Resource
+import ar.edu.uade.fieldcheck.domain.model.GeoPoint
 import ar.edu.uade.fieldcheck.domain.model.ItemResultValue
 import ar.edu.uade.fieldcheck.fakes.FakeDatabase
 import ar.edu.uade.fieldcheck.fakes.FakePhotoStorage
@@ -70,13 +71,26 @@ class InspectionRepositoryImplTest {
         db.givenInspection(status = "FINISHED", results = listOf("NOT_COMPLIES"))
         val photo = db.givenEvidence(itemResultId = 1L, filePath = "/files/evidence/a.jpg")
 
-        val added = repository.addEvidence(itemResultId = 1L, filePath = "/files/evidence/b.jpg", capturedAt = 3_000L)
+        val added = repository.addEvidence(1L, "/files/evidence/b.jpg", capturedAt = 3_000L, location = null)
         val deleted = repository.deleteEvidence(photo.clientUuid)
 
         assertTrue(added is Resource.Error)
         assertTrue(deleted is Resource.Error)
         assertEquals(listOf(photo), db.evidence)
         assertTrue(photoStorage.deletedFilePaths.isEmpty())
+    }
+
+    @Test
+    fun `a photo is saved with the place where it was taken`() = runTest {
+        db.givenInspection(results = listOf("NOT_COMPLIES"))
+
+        val result = repository.addEvidence(1L, "/files/evidence/a.jpg", capturedAt = 3_000L, location = GeoPoint(-34.6, -58.4))
+
+        assertEquals(Resource.Success(Unit), result)
+        val photo = db.evidence.single()
+        assertEquals(-34.6, photo.latitude!!, 0.0)
+        assertEquals(-58.4, photo.longitude!!, 0.0)
+        assertEquals("PENDING", photo.syncStatus)
     }
 
     @Test

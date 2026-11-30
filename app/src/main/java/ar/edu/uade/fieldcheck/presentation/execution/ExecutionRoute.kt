@@ -1,5 +1,6 @@
 package ar.edu.uade.fieldcheck.presentation.execution
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
  * Contenedor de la pantalla P3 · Ejecución de la inspección (patrón container / presentational).
  *
  * Se conecta con el [ExecutionViewModel] y resuelve lo que necesita Android:
- * abrir la cámara del sistema, mostrar Snackbars y navegar. [ExecutionScreen] solo dibuja.
+ * pedir el permiso de ubicación, abrir la cámara del sistema, mostrar Snackbars y navegar. [ExecutionScreen] solo dibuja.
  *
  * @param onBackClick vuelve a P1. No hace falta confirmar: todo ya quedó guardado.
  * @param onGoToReview abre P4 · Revisión y finalización.
@@ -48,6 +49,14 @@ fun ExecutionRoute(
         viewModel.onPhotoResult(success = photoTaken)
     }
 
+    // Pedido de ubicación (fina o aproximada, el usuario elige): con cualquiera de las dos alcanza.
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants.values.any { isGranted -> isGranted }
+        viewModel.onLocationPermissionResult(granted = granted)
+    }
+
     // Si la app pasa a segundo plano (o se sale de la pantalla), la nota pendiente se guarda ya.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         viewModel.onLeaveScreen()
@@ -57,6 +66,7 @@ fun ExecutionRoute(
         viewModel = viewModel,
         snackbarHostState = snackbarHostState,
         cameraLauncher = cameraLauncher,
+        locationPermissionLauncher = locationPermissionLauncher,
         onGoToReview = onGoToReview,
     )
 
@@ -91,8 +101,10 @@ private fun ExecutionEventsEffect(
     viewModel: ExecutionViewModel,
     snackbarHostState: SnackbarHostState,
     cameraLauncher: ActivityResultLauncher<Uri>,
+    locationPermissionLauncher: ActivityResultLauncher<Array<String>>,
     onGoToReview: (inspectionId: String) -> Unit,
 ) {
+    val photoSavedWithoutLocationMessage = stringResource(R.string.execution_photo_saved_without_location)
     val photoSavedMessage = stringResource(R.string.execution_photo_saved)
     val noCameraMessage = stringResource(R.string.execution_no_camera)
     val resultClearedMessage = stringResource(R.string.execution_result_cleared)
@@ -115,6 +127,20 @@ private fun ExecutionEventsEffect(
                         contentUri = event.contentUri,
                         onCameraUnavailable = viewModel::onCameraUnavailable,
                     )
+                }
+
+                is ExecutionEvent.RequestLocationPermission -> {
+                    locationPermissionLauncher.launch(LOCATION_PERMISSIONS)
+                }
+
+                is ExecutionEvent.PhotoSavedWithoutLocation -> {
+                    snackbarScope.launch {
+                        // Duración larga: es un texto más largo que "Foto guardada".
+                        snackbarHostState.showSnackbar(
+                            message = photoSavedWithoutLocationMessage,
+                            duration = SnackbarDuration.Long,
+                        )
+                    }
                 }
 
                 is ExecutionEvent.PhotoSaved -> {
@@ -155,6 +181,12 @@ private fun ExecutionEventsEffect(
         }
     }
 }
+
+/** Fina (GPS) y aproximada: desde Android 12 el usuario puede elegir dar solo la aproximada. */
+private val LOCATION_PERMISSIONS = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+)
 
 /**
  * Abre la cámara del sistema. Si el teléfono no tiene app de cámara, Android lanza

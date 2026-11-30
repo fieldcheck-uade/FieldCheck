@@ -113,6 +113,10 @@ dependencies {
     // Android (la del sistema tiene errores en las versiones viejas que soporta minSdk 26).
     implementation(libs.androidx.exifinterface)
 
+    // Ubicación de cada foto (deseable de la preentrega): una lectura puntual con el
+    // FusedLocationProviderClient, que elige solo entre GPS, Wi-Fi y red móvil.
+    implementation(libs.play.services.location)
+
     // Tests unitarios (JVM, sin emulador)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

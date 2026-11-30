@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -21,6 +22,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ar.edu.uade.fieldcheck.R
 import ar.edu.uade.fieldcheck.domain.model.Evidence
+import ar.edu.uade.fieldcheck.presentation.common.components.EvidenceLocationLabel
 import coil3.compose.AsyncImage
 import java.io.File
 
@@ -56,6 +58,16 @@ fun FullScreenPhotoDialog(
                 contentDescription = description,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
+            )
+
+            // Abajo, sobre el fondo oscuro: dónde se sacó la foto (si se guardó la ubicación).
+            EvidenceLocationLabel(
+                evidence = evidence,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(16.dp),
             )
 
             IconButton(

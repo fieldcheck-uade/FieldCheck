@@ -22,4 +22,5 @@
     <string name="execution_cancel">Cancelar</string>
     <string name="execution_close">Cerrar</string>
     <string name="execution_photo_full_screen">Foto de evidencia a pantalla completa</string>
+    <string name="execution_photo_saved_without_location">Foto guardada sin ubicación. Para agregarla en las próximas, activá el permiso de ubicación en los ajustes de la app.</string>
 </resources>

@@ -2,12 +2,14 @@ package ar.edu.uade.fieldcheck.di
 
 import ar.edu.uade.fieldcheck.data.connectivity.AndroidNetworkMonitor
 import ar.edu.uade.fieldcheck.data.local.files.EvidenceFileStore
+import ar.edu.uade.fieldcheck.data.location.FusedLocationProvider
 import ar.edu.uade.fieldcheck.data.repository.InspectionRepositoryImpl
 import ar.edu.uade.fieldcheck.data.repository.SettingsRepositoryImpl
 import ar.edu.uade.fieldcheck.data.repository.SyncRepositoryImpl
 import ar.edu.uade.fieldcheck.data.repository.TemplateRepositoryImpl
 import ar.edu.uade.fieldcheck.data.sync.WorkManagerSyncScheduler
 import ar.edu.uade.fieldcheck.domain.repository.InspectionRepository
+import ar.edu.uade.fieldcheck.domain.repository.LocationProvider
 import ar.edu.uade.fieldcheck.domain.repository.NetworkMonitor
 import ar.edu.uade.fieldcheck.domain.repository.PhotoStorage
 import ar.edu.uade.fieldcheck.domain.repository.SettingsRepository
@@ -51,6 +53,12 @@ abstract class RepositoryModule {
     ): NetworkMonitor
 
     /** Archivos de las fotos en el almacenamiento interno. */
+    @Binds
+    @Singleton
+    abstract fun bindLocationProvider(
+        implementation: FusedLocationProvider,
+    ): LocationProvider
+
     @Binds
     @Singleton
     abstract fun bindPhotoStorage(
