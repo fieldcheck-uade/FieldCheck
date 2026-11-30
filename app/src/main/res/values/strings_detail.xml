@@ -10,6 +10,10 @@
     <string name="detail_sync_failed_title">No se pudo subir</string>
     <!-- Se usa solo si la base no guardó el motivo del error. -->
     <string name="detail_sync_failed_default_reason">No pudimos subir la inspección al servidor.</string>
+    <plurals name="detail_sync_missing_photos">
+        <item quantity="one">%d foto no se subió porque ya no estaba en el teléfono.</item>
+        <item quantity="other">%d fotos no se subieron porque ya no estaban en el teléfono.</item>
+    </plurals>
 
     <!-- Datos generales -->
     <string name="detail_label_template">Plantilla</string>

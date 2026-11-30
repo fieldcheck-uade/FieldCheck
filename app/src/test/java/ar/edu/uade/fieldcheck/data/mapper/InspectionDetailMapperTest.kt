@@ -11,6 +11,7 @@ import ar.edu.uade.fieldcheck.domain.model.Evidence
 import ar.edu.uade.fieldcheck.domain.model.ItemResultValue
 import ar.edu.uade.fieldcheck.domain.model.Template
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InspectionDetailMapperTest {
@@ -61,6 +62,28 @@ class InspectionDetailMapperTest {
             longitude = -58.4,
         )
         assertEquals(listOf(expectedEvidence), item.evidence)
+    }
+
+    @Test
+    fun `a photo marked as missing is flagged in the domain model`() {
+        val missing = EvidenceEntity(
+            clientUuid = "photo-1",
+            itemResultId = 1L,
+            filePath = "/files/evidence/photo-1.jpg",
+            capturedAt = 5_000L,
+            latitude = null,
+            longitude = null,
+            syncStatus = "MISSING",
+        )
+        val row = InspectionWithItems(
+            inspection = createInspectionEntity(),
+            items = listOf(itemRow(id = 1L, position = 0, result = "NOT_COMPLIES", evidence = listOf(missing))),
+        )
+
+        val detail = InspectionMapper.toDomainDetail(row)
+
+        assertTrue(detail.items.single().evidence.single().isFileMissing)
+        assertEquals(1, detail.countMissingPhotos())
     }
 
     @Test

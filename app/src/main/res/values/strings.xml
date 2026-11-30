@@ -23,6 +23,7 @@
     <!-- Componentes compartidos -->
     <string name="offline_banner">Sin conexión. Tus cambios se guardan en el teléfono.</string>
     <string name="evidence_location_badge">Con ubicación</string>
+    <string name="evidence_file_missing">La foto ya no está en el teléfono</string>
 
     <!-- P1 · Historial -->
     <string name="history_new_inspection">Nueva inspección</string>

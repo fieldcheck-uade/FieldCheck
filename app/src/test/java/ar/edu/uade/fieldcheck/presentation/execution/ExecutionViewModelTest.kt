@@ -15,10 +15,12 @@ import ar.edu.uade.fieldcheck.domain.usecase.GetInspectionDetailUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.GetStartPositionUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.ObserveConnectivityUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.PreparePhotoCaptureUseCase
+import ar.edu.uade.fieldcheck.domain.usecase.SaveItemNoteUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.SaveItemResultUseCase
 import ar.edu.uade.fieldcheck.fakes.FakeInspectionRepository
 import ar.edu.uade.fieldcheck.fakes.FakeNetworkMonitor
 import ar.edu.uade.fieldcheck.fakes.FakePhotoStorage
+import ar.edu.uade.fieldcheck.fakes.SavedNote
 import ar.edu.uade.fieldcheck.fakes.SavedItemResult
 import ar.edu.uade.fieldcheck.fakes.createTestClock
 import ar.edu.uade.fieldcheck.fakes.createTestDetail
@@ -264,16 +266,30 @@ class ExecutionViewModelTest {
 
         viewModel.onNoteChange("Cartel roto")
         assertEquals("Cartel roto", currentContent(viewModel).noteDraft)
-        assertTrue(repository.savedItemResults.isEmpty())
+        assertTrue(repository.savedNotes.isEmpty())
 
         advanceTimeBy(ExecutionViewModel.NOTE_SAVE_DELAY_MILLIS + 1)
-        val savedNote = repository.savedItemResults.last()
-        assertEquals("Cartel roto", savedNote.note)
-        assertEquals(ItemResultValue.COMPLIES, savedNote.result)
+        assertEquals(SavedNote(itemResultId = 1L, note = "Cartel roto", now = now), repository.savedNotes.last())
 
         viewModel.onNoteChange("   ")
         advanceTimeBy(ExecutionViewModel.NOTE_SAVE_DELAY_MILLIS + 1)
-        assertNull(repository.savedItemResults.last().note)
+        assertNull(repository.savedNotes.last().note)
+    }
+
+    @Test
+    fun `writing a note only saves the note and never rewrites the result`() = runTest {
+        // Si al guardar la nota se mandara también el resultado leído antes, un resultado elegido
+        // justo antes de escribir podría volver al valor viejo. La nota se guarda sola.
+        givenItems(createTestItemResult(position = 0, result = ItemResultValue.COMPLIES))
+        val viewModel = createViewModel()
+
+        viewModel.onNoteChange("Observación")
+        advanceTimeBy(ExecutionViewModel.NOTE_SAVE_DELAY_MILLIS + 1)
+        viewModel.onNoteChange("Observación larga")
+        viewModel.onLeaveScreen()
+
+        assertTrue(repository.savedItemResults.isEmpty())
+        assertEquals(listOf("Observación", "Observación larga"), repository.savedNotes.map { it.note })
     }
 
     @Test
@@ -284,7 +300,7 @@ class ExecutionViewModelTest {
         viewModel.onNoteChange("Observación")
         viewModel.onNextClick()
 
-        val saved = repository.savedItemResults.single()
+        val saved = repository.savedNotes.single()
         assertEquals(1L, saved.itemResultId)
         assertEquals("Observación", saved.note)
         assertEquals("", currentContent(viewModel).noteDraft)
@@ -298,7 +314,7 @@ class ExecutionViewModelTest {
         viewModel.onNoteChange("Observación")
         viewModel.onLeaveScreen()
 
-        assertEquals("Observación", repository.savedItemResults.single().note)
+        assertEquals("Observación", repository.savedNotes.single().note)
     }
 
     // --- Aviso de evidencia (R4) ---
@@ -475,6 +491,7 @@ class ExecutionViewModelTest {
 
         assertTrue(currentContent(viewModel).isReadOnly)
         assertTrue(repository.savedItemResults.isEmpty())
+        assertTrue(repository.savedNotes.isEmpty())
         assertEquals("", currentContent(viewModel).noteDraft)
     }
 
@@ -517,6 +534,7 @@ class ExecutionViewModelTest {
             getInspectionDetail = GetInspectionDetailUseCase(repository),
             getStartPosition = GetStartPositionUseCase(),
             saveItemResult = SaveItemResultUseCase(repository, clock),
+            saveItemNote = SaveItemNoteUseCase(repository, clock),
             addEvidence = AddEvidenceUseCase(repository, photoStorage, clock),
             deleteEvidence = DeleteEvidenceUseCase(repository),
             preparePhotoCapture = PreparePhotoCaptureUseCase(photoStorage),

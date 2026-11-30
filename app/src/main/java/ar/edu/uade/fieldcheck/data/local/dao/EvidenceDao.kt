@@ -26,4 +26,11 @@ interface EvidenceDao {
     /** La foto ya está en el servidor: si se corta la subida, no se vuelve a mandar. */
     @Query("UPDATE evidence SET syncStatus = 'SYNCED' WHERE clientUuid = :evidenceId")
     suspend fun markSynced(evidenceId: String): Int
+
+    /**
+     * El archivo de la foto ya no está en el teléfono: no se va a poder subir nunca.
+     * Se marca para no volver a intentarlo y para avisarle al usuario en el detalle.
+     */
+    @Query("UPDATE evidence SET syncStatus = 'MISSING' WHERE clientUuid = :evidenceId")
+    suspend fun markMissing(evidenceId: String): Int
 }

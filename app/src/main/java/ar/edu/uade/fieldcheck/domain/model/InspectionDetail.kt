@@ -18,6 +18,19 @@ data class InspectionDetail(
         return ResultCounts.fromItems(items)
     }
 
+    /** Fotos que no se pudieron subir porque su archivo ya no estaba en el teléfono. */
+    fun countMissingPhotos(): Int {
+        var missing = 0
+        for (item in items) {
+            for (photo in item.evidence) {
+                if (photo.isFileMissing) {
+                    missing++
+                }
+            }
+        }
+        return missing
+    }
+
     /** Busca un ítem por su posición; devuelve `null` si la posición no existe. */
     fun findItemAt(position: Int): ItemResult? {
         for (item in items) {

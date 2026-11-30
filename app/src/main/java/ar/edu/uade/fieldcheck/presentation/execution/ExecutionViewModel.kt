@@ -17,6 +17,7 @@ import ar.edu.uade.fieldcheck.domain.usecase.GetInspectionDetailUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.GetStartPositionUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.ObserveConnectivityUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.PreparePhotoCaptureUseCase
+import ar.edu.uade.fieldcheck.domain.usecase.SaveItemNoteUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.SaveItemResultUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -49,6 +50,7 @@ class ExecutionViewModel @Inject constructor(
     private val getInspectionDetail: GetInspectionDetailUseCase,
     private val getStartPosition: GetStartPositionUseCase,
     private val saveItemResult: SaveItemResultUseCase,
+    private val saveItemNote: SaveItemNoteUseCase,
     private val addEvidence: AddEvidenceUseCase,
     private val deleteEvidence: DeleteEvidenceUseCase,
     private val preparePhotoCapture: PreparePhotoCaptureUseCase,
@@ -374,9 +376,12 @@ class ExecutionViewModel @Inject constructor(
         saveNote(item, noteDraft)
     }
 
-    /** Se guarda el resultado que ya tiene el ítem: escribir una nota no lo cambia. */
+    /**
+     * Solo se guarda la nota. No se manda el resultado: [item] puede ser una lectura vieja y
+     * pisaría un resultado que el usuario eligió un instante antes.
+     */
     private suspend fun saveNote(item: ItemResult, note: String) {
-        val saveResult = saveItemResult(item.id, item.result, note)
+        val saveResult = saveItemNote(item.id, note)
         reportIfFailed(saveResult)
     }
 

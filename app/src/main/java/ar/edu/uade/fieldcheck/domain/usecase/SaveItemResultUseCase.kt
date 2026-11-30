@@ -1,6 +1,7 @@
 package ar.edu.uade.fieldcheck.domain.usecase
 
 import ar.edu.uade.fieldcheck.core.model.Resource
+import ar.edu.uade.fieldcheck.domain.model.ItemResult
 import ar.edu.uade.fieldcheck.domain.model.ItemResultValue
 import ar.edu.uade.fieldcheck.domain.repository.InspectionRepository
 import java.time.Clock
@@ -11,8 +12,7 @@ import javax.inject.Inject
  *
  * Reglas:
  * - Se guarda en cada cambio: no existe un botón "Guardar".
- * - Una nota en blanco se guarda como `null`. Así "tiene nota" significa siempre
- *   que hay texto real, y la validación de evidencia (R4) no se engaña con espacios.
+ * - Una nota en blanco se guarda como `null` (ver [ItemResult.normalizeNote]).
  * - `result = null` está permitido: tocar el resultado ya elegido lo deja sin completar.
  */
 class SaveItemResultUseCase @Inject constructor(
@@ -25,7 +25,7 @@ class SaveItemResultUseCase @Inject constructor(
         result: ItemResultValue?,
         note: String?,
     ): Resource<Unit> {
-        val normalizedNote = normalizeNote(note)
+        val normalizedNote = ItemResult.normalizeNote(note)
         val now = clock.millis()
 
         return repository.saveItemResult(
@@ -34,15 +34,5 @@ class SaveItemResultUseCase @Inject constructor(
             note = normalizedNote,
             now = now,
         )
-    }
-
-    private fun normalizeNote(note: String?): String? {
-        if (note == null) {
-            return null
-        }
-        if (note.isBlank()) {
-            return null
-        }
-        return note
     }
 }
