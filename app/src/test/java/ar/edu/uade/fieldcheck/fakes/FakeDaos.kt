@@ -141,6 +141,24 @@ private class FakeInspectionDao(private val db: FakeDatabase) : InspectionDao {
         return db.inspections[item.inspectionId]?.status
     }
 
+    override suspend fun getEvidenceFilePaths(inspectionId: String): List<String> {
+        val itemIds = db.items.filter { item -> item.inspectionId == inspectionId }.map { item -> item.id }
+        return db.evidence.filter { photo -> photo.itemResultId in itemIds }.map { photo -> photo.filePath }
+    }
+
+    override suspend fun deleteInProgressInspection(inspectionId: String): Int {
+        val inspection = db.inspections[inspectionId]
+        if (inspection == null || inspection.status != "IN_PROGRESS") {
+            return 0
+        }
+        // Imita el ON DELETE CASCADE de Room: con la inspección se van sus ítems y sus fotos.
+        val itemIds = db.items.filter { item -> item.inspectionId == inspectionId }.map { item -> item.id }
+        db.evidence.removeAll { photo -> photo.itemResultId in itemIds }
+        db.items.removeAll { item -> item.inspectionId == inspectionId }
+        db.inspections.remove(inspectionId)
+        return 1
+    }
+
     override suspend fun finishInspection(inspectionId: String, finishedAt: Long): Int = notUsed()
 
     override suspend fun markForSyncRetry(inspectionId: String): Int = notUsed()

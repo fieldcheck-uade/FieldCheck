@@ -11,15 +11,20 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -54,9 +59,23 @@ fun HistoryScreen(
     onNewInspectionClick: () -> Unit,
     onInspectionClick: (Inspection) -> Unit,
     onRetryClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    discardActions: DiscardActions = DiscardActions(),
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     nowMillis: Long = System.currentTimeMillis(),
 ) {
+    val pendingDiscard = discardActions.inspectionPendingDiscard
+    if (pendingDiscard != null) {
+        DiscardInspectionDialog(
+            siteName = pendingDiscard.siteName,
+            onConfirm = discardActions.onConfirm,
+            onDismiss = discardActions.onDismiss,
+        )
+    }
+
     Scaffold(
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.app_name)) },
@@ -95,6 +114,7 @@ fun HistoryScreen(
             HistoryContent(
                 uiState = uiState,
                 onInspectionClick = onInspectionClick,
+                onDiscardClick = discardActions.onDiscardClick,
                 onRetryClick = onRetryClick,
                 nowMillis = nowMillis,
                 modifier = Modifier
@@ -109,6 +129,7 @@ fun HistoryScreen(
 private fun HistoryContent(
     uiState: UiState<InspectionHistory>,
     onInspectionClick: (Inspection) -> Unit,
+    onDiscardClick: (Inspection) -> Unit,
     onRetryClick: () -> Unit,
     nowMillis: Long,
     modifier: Modifier = Modifier,
@@ -138,6 +159,7 @@ private fun HistoryContent(
                 HistoryList(
                     history = history,
                     onInspectionClick = onInspectionClick,
+                    onDiscardClick = onDiscardClick,
                     nowMillis = nowMillis,
                     modifier = modifier,
                 )
@@ -150,6 +172,7 @@ private fun HistoryContent(
 private fun HistoryList(
     history: InspectionHistory,
     onInspectionClick: (Inspection) -> Unit,
+    onDiscardClick: (Inspection) -> Unit,
     nowMillis: Long,
     modifier: Modifier = Modifier,
 ) {
@@ -168,6 +191,7 @@ private fun HistoryList(
                 title = inProgressTitle,
                 inspections = history.inProgress,
                 onInspectionClick = onInspectionClick,
+                onDiscardClick = onDiscardClick,
                 nowMillis = nowMillis,
             )
         }
@@ -176,6 +200,8 @@ private fun HistoryList(
                 title = finishedTitle,
                 inspections = history.finished,
                 onInspectionClick = onInspectionClick,
+                // Una finalizada no se descarta (R6): su tarjeta no tiene menú.
+                onDiscardClick = null,
                 nowMillis = nowMillis,
             )
         }
@@ -187,6 +213,7 @@ private fun LazyListScope.inspectionSection(
     title: String,
     inspections: List<Inspection>,
     onInspectionClick: (Inspection) -> Unit,
+    onDiscardClick: ((Inspection) -> Unit)?,
     nowMillis: Long,
 ) {
     item(key = "section-$title") {
@@ -206,9 +233,50 @@ private fun LazyListScope.inspectionSection(
         InspectionCard(
             inspection = inspection,
             onClick = { onInspectionClick(inspection) },
+            onDiscardClick = onDiscardClick?.let { discard -> { discard(inspection) } },
             nowMillis = nowMillis,
         )
     }
+}
+
+/**
+ * Lo que P1 necesita para descartar una inspección en curso. Por defecto no hace nada,
+ * así los previews no tienen que pasarlo.
+ *
+ * @property inspectionPendingDiscard la inspección del diálogo de confirmación abierto, o `null`.
+ */
+data class DiscardActions(
+    val inspectionPendingDiscard: Inspection? = null,
+    val onDiscardClick: (Inspection) -> Unit = {},
+    val onConfirm: () -> Unit = {},
+    val onDismiss: () -> Unit = {},
+)
+
+/** "¿Descartar la inspección?": borra datos que no están en ningún otro lado, por eso se confirma. */
+@Composable
+private fun DiscardInspectionDialog(
+    siteName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.history_discard_title)) },
+        text = { Text(text = stringResource(R.string.history_discard_message, siteName)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.history_discard_confirm),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.history_discard_cancel))
+            }
+        },
+    )
 }
 
 // ----- Previews: se ven en Android Studio sin correr la app -----

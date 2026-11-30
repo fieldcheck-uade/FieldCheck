@@ -243,6 +243,27 @@ class InspectionRepositoryImpl @Inject constructor(
         return Resource.Success(Unit)
     }
 
+    override suspend fun discardInspection(inspectionId: String): Resource<Unit> {
+        return runDatabaseWrite(errorMessage = "No pudimos descartar la inspección. Intentá de nuevo.") {
+            deleteInProgressWithPhotos(inspectionId)
+        }
+    }
+
+    private suspend fun deleteInProgressWithPhotos(inspectionId: String): Resource<Unit> {
+        // Las rutas se leen antes de borrar: después las filas de las fotos ya no existen.
+        val photoPaths = inspectionDao.getEvidenceFilePaths(inspectionId)
+        val deletedRows = inspectionDao.deleteInProgressInspection(inspectionId)
+        if (deletedRows == 0) {
+            return Resource.Error("Solo se puede descartar una inspección en curso.")
+        }
+        // Primero las filas y después los archivos, como al borrar una foto: si falla el borrado
+        // de un archivo, la inspección ya no aparece y solo queda un archivo sin usar.
+        for (path in photoPaths) {
+            photoStorage.deletePhotoFile(path)
+        }
+        return Resource.Success(Unit)
+    }
+
     override suspend fun finalizeInspection(inspectionId: String, now: Long): Resource<Unit> {
         return runDatabaseWrite(errorMessage = "No pudimos finalizar la inspección. Intentá de nuevo.") {
             val updatedRows = inspectionDao.finishInspection(inspectionId = inspectionId, finishedAt = now)

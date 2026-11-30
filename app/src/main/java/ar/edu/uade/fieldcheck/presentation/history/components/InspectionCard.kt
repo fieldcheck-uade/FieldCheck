@@ -2,16 +2,31 @@ package ar.edu.uade.fieldcheck.presentation.history.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.pluralStringResource
@@ -30,6 +45,7 @@ import java.time.ZoneId
  * - En curso: "7 de 20 ítems" en color primario sobre una barra de progreso de 6 dp.
  * - Finalizada: el estado de sincronización con [SyncChip].
  * Toda la tarjeta es tocable.
+ * - En curso, si se pasa [onDiscardClick], un botón ⋮ abre el menú con "Descartar inspección".
  *
  * @param nowMillis "ahora", para decidir si la fecha es "Hoy" o "Ayer".
  *   Se recibe como parámetro para que los previews muestren siempre lo mismo.
@@ -39,6 +55,7 @@ fun InspectionCard(
     inspection: Inspection,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDiscardClick: (() -> Unit)? = null,
     nowMillis: Long = System.currentTimeMillis(),
 ) {
     val subtitle = stringResource(
@@ -58,10 +75,16 @@ fun InspectionCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = inspection.siteName,
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = inspection.siteName,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onDiscardClick != null && !inspection.isFinished()) {
+                    InspectionCardMenu(siteName = inspection.siteName, onDiscardClick = onDiscardClick)
+                }
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
@@ -79,6 +102,41 @@ fun InspectionCard(
                     totalItems = inspection.totalItems,
                 )
             }
+        }
+    }
+}
+
+/** Botón ⋮ con el menú de la tarjeta. Hoy tiene una sola opción: descartar. */
+@Composable
+private fun InspectionCardMenu(
+    siteName: String,
+    onDiscardClick: () -> Unit,
+) {
+    var isMenuOpen by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(
+            onClick = { isMenuOpen = true },
+            // El botón queda en la esquina de la tarjeta sin agrandar la fila del título.
+            modifier = Modifier.offset(x = 12.dp, y = (-8).dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.history_card_menu, siteName),
+            )
+        }
+        DropdownMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = { isMenuOpen = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.history_discard_action)) },
+                leadingIcon = { Icon(imageVector = Icons.Outlined.Delete, contentDescription = null) },
+                onClick = {
+                    isMenuOpen = false
+                    onDiscardClick()
+                },
+            )
         }
     }
 }

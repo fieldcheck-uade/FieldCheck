@@ -85,4 +85,33 @@ class InspectionRepositoryImplTest {
 
         assertEquals(Resource.Error("No encontramos el ítem."), result)
     }
+
+    @Test
+    fun `discarding an inspection in progress removes its items, photos and photo files`() = runTest {
+        db.givenInspection(clientUuid = "to-discard", results = listOf("NOT_COMPLIES", null))
+        db.givenEvidence(itemResultId = 1L, filePath = "/files/evidence/a.jpg")
+        db.givenEvidence(itemResultId = 2L, filePath = "/files/evidence/b.jpg")
+        db.givenInspection(clientUuid = "other", results = listOf(null))
+
+        val result = repository.discardInspection("to-discard")
+
+        assertEquals(Resource.Success(Unit), result)
+        assertEquals(setOf("other"), db.inspections.keys)
+        assertTrue(db.items.all { item -> item.inspectionId == "other" })
+        assertTrue(db.evidence.isEmpty())
+        assertEquals(listOf("/files/evidence/a.jpg", "/files/evidence/b.jpg"), photoStorage.deletedFilePaths)
+    }
+
+    @Test
+    fun `a finished inspection cannot be discarded and its photos stay`() = runTest {
+        db.givenInspection(status = "FINISHED", results = listOf("NOT_COMPLIES"))
+        db.givenEvidence(itemResultId = 1L, filePath = "/files/evidence/a.jpg")
+
+        val result = repository.discardInspection("inspection-1")
+
+        assertTrue(result is Resource.Error)
+        assertEquals(1, db.inspections.size)
+        assertEquals(1, db.evidence.size)
+        assertTrue(photoStorage.deletedFilePaths.isEmpty())
+    }
 }

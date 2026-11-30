@@ -47,6 +47,7 @@ class FakeInspectionRepository(
     val deletedEvidenceIds = mutableListOf<String>()
     val finalizedInspections = mutableListOf<FinalizedInspection>()
     val retriedInspectionIds = mutableListOf<String>()
+    val discardedInspectionIds = mutableListOf<String>()
 
     override fun observeInspections(): Flow<Resource<List<Inspection>>> {
         return inspections
@@ -117,6 +118,18 @@ class FakeInspectionRepository(
 
     override suspend fun deleteEvidence(evidenceId: String): Resource<Unit> {
         deletedEvidenceIds.add(evidenceId)
+        return writeResult
+    }
+
+    override suspend fun discardInspection(inspectionId: String): Resource<Unit> {
+        discardedInspectionIds.add(inspectionId)
+        if (writeResult is Resource.Success) {
+            // Como Room: la inspección deja de aparecer en el historial.
+            val current = inspections.value
+            if (current is Resource.Success) {
+                inspections.value = Resource.Success(current.data.filter { it.clientUuid != inspectionId })
+            }
+        }
         return writeResult
     }
 

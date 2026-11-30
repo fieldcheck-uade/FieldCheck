@@ -61,6 +61,12 @@ interface InspectionRepository {
     /** Borra una foto de evidencia: la fila de la base y el archivo. */
     suspend fun deleteEvidence(evidenceId: String): Resource<Unit>
 
+    /**
+     * Descarta una inspección "En curso" creada por error: la borra del teléfono con sus ítems,
+     * notas y fotos (filas y archivos). Una finalizada no se puede descartar.
+     */
+    suspend fun discardInspection(inspectionId: String): Resource<Unit>
+
     /** Pasa la inspección a FINISHED con [now] como fecha de fin y la deja PENDING para subir. */
     suspend fun finalizeInspection(inspectionId: String, now: Long): Resource<Unit>
 
