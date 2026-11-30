@@ -1,9 +1,11 @@
 package ar.edu.uade.fieldcheck.presentation.history
 
+import app.cash.turbine.test
 import ar.edu.uade.fieldcheck.core.model.Resource
 import ar.edu.uade.fieldcheck.core.model.UiState
 import ar.edu.uade.fieldcheck.domain.model.InspectionHistory
 import ar.edu.uade.fieldcheck.domain.model.InspectionStatus
+import ar.edu.uade.fieldcheck.domain.usecase.DiscardInspectionUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.GetInspectionHistoryUseCase
 import ar.edu.uade.fieldcheck.domain.usecase.ObserveConnectivityUseCase
 import ar.edu.uade.fieldcheck.fakes.FakeInspectionRepository
@@ -18,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -102,12 +105,72 @@ class HistoryViewModelTest {
         assertTrue(viewModel.isOnline.value)
     }
 
+    // --- Descartar una inspección en curso ---
+
+    @Test
+    fun `discarding asks for confirmation and removes the inspection after confirming`() = runTest {
+        val inProgress = createTestInspection("in-progress", status = InspectionStatus.IN_PROGRESS)
+        val repository = FakeInspectionRepository(Resource.Success(listOf(inProgress)))
+        val viewModel = createViewModel(repository)
+
+        viewModel.onDiscardClick(inProgress)
+        assertEquals(inProgress, viewModel.inspectionPendingDiscard.value)
+        assertTrue(repository.discardedInspectionIds.isEmpty())
+
+        viewModel.events.test {
+            viewModel.onConfirmDiscard()
+            assertEquals(HistoryEvent.InspectionDiscarded, awaitItem())
+        }
+        assertNull(viewModel.inspectionPendingDiscard.value)
+        assertEquals(listOf("in-progress"), repository.discardedInspectionIds)
+        val state = viewModel.uiState.value as UiState.Success
+        assertTrue(state.data.isEmpty())
+    }
+
+    @Test
+    fun `cancelling the dialog keeps the inspection`() = runTest {
+        val inProgress = createTestInspection("in-progress", status = InspectionStatus.IN_PROGRESS)
+        val repository = FakeInspectionRepository(Resource.Success(listOf(inProgress)))
+        val viewModel = createViewModel(repository)
+
+        viewModel.onDiscardClick(inProgress)
+        viewModel.onDismissDiscard()
+        viewModel.onConfirmDiscard()
+
+        assertNull(viewModel.inspectionPendingDiscard.value)
+        assertTrue(repository.discardedInspectionIds.isEmpty())
+    }
+
+    @Test
+    fun `a finished inspection does not open the discard dialog`() = runTest {
+        val finished = createTestInspection("finished", status = InspectionStatus.FINISHED, finishedAt = 2_000L)
+        val viewModel = createViewModel(FakeInspectionRepository(Resource.Success(listOf(finished))))
+
+        viewModel.onDiscardClick(finished)
+
+        assertNull(viewModel.inspectionPendingDiscard.value)
+    }
+
+    @Test
+    fun `a failed discard is reported to the user`() = runTest {
+        val inProgress = createTestInspection("in-progress", status = InspectionStatus.IN_PROGRESS)
+        val repository = FakeInspectionRepository(Resource.Success(listOf(inProgress)))
+        repository.writeResult = Resource.Error("No pudimos descartar la inspección. Intentá de nuevo.")
+        val viewModel = createViewModel(repository)
+
+        viewModel.onDiscardClick(inProgress)
+        viewModel.events.test {
+            viewModel.onConfirmDiscard()
+            assertEquals(HistoryEvent.ShowError("No pudimos descartar la inspección. Intentá de nuevo."), awaitItem())
+        }
+    }
+
     private fun createViewModel(
         repository: FakeInspectionRepository,
         networkMonitor: FakeNetworkMonitor = FakeNetworkMonitor(),
     ): HistoryViewModel {
         val getInspectionHistory = GetInspectionHistoryUseCase(repository)
         val observeConnectivity = ObserveConnectivityUseCase(networkMonitor)
-        return HistoryViewModel(getInspectionHistory, observeConnectivity)
+        return HistoryViewModel(getInspectionHistory, observeConnectivity, DiscardInspectionUseCase(repository))
     }
 }

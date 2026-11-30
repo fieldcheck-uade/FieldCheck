@@ -115,6 +115,25 @@ interface InspectionDao {
     )
     suspend fun getInspectionStatusOfItem(itemResultId: Long): String?
 
+    /** Rutas de los archivos de todas las fotos de una inspección, para borrarlos al descartarla. */
+    @Query(
+        """
+        SELECT evidence.filePath FROM evidence
+        JOIN item_results ON item_results.id = evidence.itemResultId
+        WHERE item_results.inspectionId = :inspectionId
+        """
+    )
+    suspend fun getEvidenceFilePaths(inspectionId: String): List<String>
+
+    /**
+     * Borra una inspección "En curso". Sus ítems y fotos se borran solos por las claves foráneas
+     * con CASCADE. Una finalizada no se borra (R6): ya puede estar en el servidor.
+     *
+     * @return 1 si se borró, 0 si no existe o ya estaba finalizada.
+     */
+    @Query("DELETE FROM inspections WHERE clientUuid = :inspectionId AND status = 'IN_PROGRESS'")
+    suspend fun deleteInProgressInspection(inspectionId: String): Int
+
     /** Solo cambia inspecciones "En curso": una finalizada es de solo lectura (R6). */
     @Query(
         """

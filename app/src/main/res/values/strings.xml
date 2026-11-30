@@ -38,6 +38,13 @@
     <string name="history_empty_title">Todavía no hay inspecciones</string>
     <string name="history_empty_description">Creá la primera con el botón de abajo.</string>
     <string name="history_loading">Cargando inspecciones</string>
+    <string name="history_card_menu">Más opciones de %1$s</string>
+    <string name="history_discard_action">Descartar inspección</string>
+    <string name="history_discard_title">¿Descartar la inspección?</string>
+    <string name="history_discard_message">Se borran de este teléfono los resultados, las notas y las fotos de \"%1$s\". No se puede deshacer.</string>
+    <string name="history_discard_confirm">Descartar</string>
+    <string name="history_discard_cancel">Cancelar</string>
+    <string name="history_discard_done">Inspección descartada</string>
 
     <!-- Títulos de las pantallas en construcción -->
     <string name="new_inspection_title">Nueva inspección</string>
