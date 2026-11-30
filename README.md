@@ -26,12 +26,12 @@ Detalle completo en [`docs/preentrega.md`](docs/preentrega.md), puntos 2 a 7.
 |---|---|
 | **P1 · Historial** | Ver las inspecciones en curso y finalizadas, con su progreso ("3 de 12 ítems") y su estado de sincronización (Pendiente / Sincronizada / Error). Tocar una en curso la retoma en el primer ítem sin completar; tocar una finalizada abre su detalle. Botón de modo oscuro. |
 | **P2 · Nueva inspección** | Elegir una plantilla de la caché (con la antigüedad de la última descarga), escribir el sitio y empezar. Funciona sin conexión. |
-| **P3 · Ejecución** | Recorrer los ítems de a uno: marcar Cumple / No cumple / N/A con un toque, escribir una nota y sacar fotos con la cámara del sistema. Cada cambio se guarda al instante. |
+| **P3 · Ejecución** | Recorrer los ítems de a uno: marcar Cumple / No cumple / N/A con un toque, escribir una nota y sacar fotos con la cámara del sistema. Cada foto guarda dónde se sacó (si el usuario da permiso de ubicación). Cada cambio se guarda al instante. |
 | **P4 · Revisión y finalización** | Ver el resumen y los ítems que faltan. No deja finalizar si hay ítems sin resultado o un "No cumple" sin nota ni foto, y lleva directo al ítem que falta. |
 | **P5 · Detalle** | Ver la inspección finalizada (solo lectura) con sus fotos, el estado de sincronización y el motivo si falló, con un botón "Reintentar". Compartir un resumen en texto con cualquier app. |
 | **Sincronización** | Al finalizar, la inspección queda "Pendiente" y se sube sola (datos y fotos) en cuanto hay red, aunque la app esté cerrada. Las plantillas también se actualizan desde el servidor. |
 
-Cada pantalla contempla los estados que pide la consigna (7.3): **carga** (esqueletos), **contenido**, **vacío** (con la acción para salir de él), **error** (qué pasó y "Reintentar") y **sin conexión** (banner que no bloquea nada, porque todo funciona offline). La app no pide permisos peligrosos: la cámara la maneja la app de cámara del sistema. Si el teléfono no tiene una, se avisa en lugar de cerrarse.
+Cada pantalla contempla los estados que pide la consigna (7.3): **carga** (esqueletos), **contenido**, **vacío** (con la acción para salir de él), **error** (qué pasó y "Reintentar") y **sin conexión** (banner que no bloquea nada, porque todo funciona offline). La cámara la maneja la app de cámara del sistema, así que no hace falta el permiso `CAMERA`; si el teléfono no tiene una, se avisa en lugar de cerrarse. El único permiso que se pide es el de **ubicación**, recién al tocar "Agregar foto" por primera vez, y es opcional: si se rechaza, la foto se guarda igual sin ubicación y se avisa.
 
 ## Requisitos funcionales alcanzados
 
@@ -54,7 +54,7 @@ Cada pantalla contempla los estados que pide la consigna (7.3): **carga** (esque
 | RNF06 Accesibilidad | ⚠️ Implementado: íconos con descripción, estado con ícono + texto, áreas táctiles de 48 dp. **Falta** la pasada con Accessibility Scanner y TalkBack. |
 | RNF07 Fotos redimensionadas | ✅ Al guardarla, cada foto se reduce a 1600 px de lado mayor (JPEG calidad 80), respetando la orientación. Verificado en el emulador: una foto de 1440 × 1920 se guarda y se sube en 1200 × 1600. |
 | RNF08 Privacidad y seguridad | ✅ Las fotos quedan en el almacenamiento interno, sin permisos de almacenamiento, sin backup automático y sin pasar a otro teléfono al migrar (`data_extraction_rules.xml`). La API key está fuera del código y el log de red existe solo en debug. |
-| RNF09 Batería | ✅ La sincronización corre solo con red. La ubicación no se implementó, así que no se usan sensores. |
+| RNF09 Batería | ✅ La sincronización corre solo con red. La ubicación se lee una sola vez por foto, solo con la app en primer plano (sin `ACCESS_BACKGROUND_LOCATION`), y acepta una lectura de hasta un minuto para no volver a encender el GPS en cada foto. |
 | RNF10 Compatibilidad | ⚠️ `minSdk 26`. Probado en un emulador con la última API; **falta** probar en API 26. |
 | RNF11 Testabilidad | ✅ El dominio no importa Android. Todos los casos de uso y ViewModels tienen tests (`./gradlew testDebugUnitTest`). |
 
@@ -104,7 +104,7 @@ La solución es cerrar ese programa, o publicar el backend en otro puerto (en `d
 ### 3. Tests
 
 ```bash
-./gradlew testDebugUnitTest            # app: 178 tests unitarios, sin emulador
+./gradlew testDebugUnitTest            # app: 186 tests unitarios, sin emulador
 cd backend && python -m pytest         # backend: 15 tests (ver backend/README.md)
 ```
 
@@ -128,6 +128,7 @@ cd backend && python -m pytest         # backend: 15 tests (ver backend/README.m
 | Foto cuyo archivo ya no está | ✅ La inspección se sube igual y el detalle avisa "1 foto no se subió porque ya no estaba en el teléfono". |
 | Retomar y navegar | ✅ Una inspección en curso se retoma en el primer ítem sin completar. "Cumple" y "N/A" avanzan solos. "Atrás" vuelve al historial. |
 | Persistencia | ✅ Las inspecciones y el modo oscuro se conservan al cerrar la app y al actualizarla. Si Android cierra el proceso, la app vuelve a la pantalla donde estaba. |
+| Ubicación de las fotos | ✅ Rechazando el permiso, la cámara se abre igual y al volver dice "Foto guardada sin ubicación". Aceptándolo, la miniatura muestra el ícono de ubicación y la foto a pantalla completa muestra sus coordenadas. En el servidor quedan con latitud y longitud (y sin ellas la del permiso rechazado). |
 
 ## Arquitectura final
 
@@ -185,6 +186,7 @@ app/src/main/java/ar/edu/uade/fieldcheck/
 │   ├── local/                 Room: database (con migraciones), dao, entity; archivos de fotos
 │   ├── remote/                Retrofit: api, dto y FieldCheckRemoteDataSource (clasifica errores)
 │   ├── connectivity/          monitor de red como Flow (banner "Sin conexión")
+│   ├── location/              ubicación de cada foto con Google Play Services (una lectura por foto)
 │   ├── mapper/                Entity ↔ Dominio y Entity ↔ DTO
 │   ├── repository/            implementaciones de los repositorios
 │   └── sync/                  SyncWorker y WorkManagerSyncScheduler (WorkManager)
@@ -222,7 +224,7 @@ docs/                          documentación de la preentrega, diagramas y dise
 | Persistencia | Room 2.8 (KSP); DataStore Preferences | Room: inspecciones, ítems, fotos y caché de plantillas, con relaciones y consultas observables. DataStore: solo la preferencia de modo oscuro. |
 | Red | Retrofit 3, OkHttp 5, kotlinx.serialization | Consumir la API (JSON y fotos multipart). Log de red solo en debug. |
 | Segundo plano | WorkManager + `hilt-work` | Sincronizar cuando hay red, aunque la app esté cerrada, con reintentos y espera exponencial. |
-| Dispositivo | Cámara del sistema (`TakePicture` + `FileProvider`), `ConnectivityManager`, hoja de compartir (`ACTION_SEND`) | Fotos sin permiso `CAMERA` y sin pasar por la galería; banner offline; compartir el resumen con cualquier app. |
+| Dispositivo | Cámara del sistema (`TakePicture` + `FileProvider`), `FusedLocationProviderClient` (Play Services Location), `ConnectivityManager`, hoja de compartir (`ACTION_SEND`) | Fotos sin permiso `CAMERA` y sin pasar por la galería; dónde se sacó cada foto; banner offline; compartir el resumen con cualquier app. |
 | Imágenes | Coil 3 | Miniaturas de las fotos locales sin problemas de memoria. |
 | Tests | JUnit4, Turbine, kotlinx-coroutines-test, MockWebServer | Casos de uso, ViewModels y cliente de la API, con repositorios falsos escritos a mano. |
 | Backend | FastAPI, SQLAlchemy, SQLite, Docker Compose | Fuente remota propia, para controlar la idempotencia y probar los casos de error. |
@@ -238,6 +240,7 @@ Justificación de cada decisión y alternativas descartadas en `docs/preentrega.
 - **Fotos marcadas de a una:** cada foto subida se marca como sincronizada, así un corte a mitad de la subida no obliga a mandar todas otra vez.
 - **Regla de finalización en el dominio:** "No cumple" exige nota o foto, y se valida en el caso de uso, no en la pantalla. Así la regla no depende de por dónde se llegue a finalizar.
 - **Cámara del sistema en lugar de CameraX:** menos código y sin pedir el permiso `CAMERA`.
+- **Ubicación opcional y pedida en contexto:** el permiso se pide al sacar la primera foto, cuando se entiende para qué es, y una sola vez por pantalla. Si se rechaza, la foto se guarda igual y el aviso aparece al volver de la cámara (antes quedaba tapado por ella). La ubicación se lee mientras se reduce la foto, así no se suman las dos esperas. `LocationProvider` es una interfaz del dominio, así que los casos de uso se testean con una ubicación falsa.
 - **Fotos reducidas al guardarlas, no al subirlas:** la foto se achica una sola vez, apenas vuelve de la cámara. Así ocupa menos lugar en el teléfono y cada reintento de subida manda el archivo chico. La regla está en `AddEvidenceUseCase`, y el procesamiento de la imagen (decodificar submuestreada, escalar, girar según el EXIF) en `EvidenceFileStore`.
 - **API key fuera del código:** se lee de `local.properties` en tiempo de compilación (`BuildConfig`) y el log de red la oculta.
 - **Migración de Room 1 → 2:** se agregó `templateVersion` a las inspecciones (la pide la API) con una migración en lugar de borrar la base, para no perder inspecciones guardadas.
@@ -255,11 +258,10 @@ La consigna permite cambios durante el desarrollo siempre que se puedan justific
 | WorkManager con un trabajo único **por inspección** (`KEEP`). | Un trabajo único de sincronización para todas las pendientes (`APPEND_OR_REPLACE`). | Con un trabajo por inspección, varios envíos podían correr en paralelo con señal débil. Un solo trabajo recorre las pendientes en orden, también actualiza las plantillas, y si llega una inspección nueva mientras corre, se encola detrás. La idempotencia sigue en el servidor. |
 | `templateVersion` no figuraba en la inspección local. | Columna nueva con **migración de Room 1 → 2**. | La API la pide para saber con qué versión de la plantilla se hizo cada inspección. |
 | Tests con MockK y Room in-memory. | Repositorios **falsos escritos a mano** y MockWebServer. Sin tests de Room in-memory. | Los fakes alcanzan para casos de uso y ViewModels y son más fáciles de leer y explicar. Room in-memory necesita tests instrumentados (emulador), y las consultas se verificaron de punta a punta. |
-| Geoetiquetado de fotos (deseable). | **No se implementó.** | Era opcional y se priorizó completar la sincronización. El modelo ya tiene latitud y longitud, y la API las acepta. |
+| Geoetiquetado de fotos (deseable). | **Implementado** con `FusedLocationProviderClient`, como se había planeado. | Se agregó al final, después de completar la sincronización. El modelo, la base y la API ya tenían latitud y longitud. |
 
 ## Limitaciones conocidas
 
-- **Sin ubicación en las fotos:** el geoetiquetado (deseable) quedó afuera.
 - **Sin login ni multiusuario:** la app se autentica ante la API con una sola API key compartida.
 - **Solo para desarrollo:** no hay una URL de producción con HTTPS ni firma de release. La app de debug habla HTTP solo con el backend local.
 - **Plantillas de ejemplo distintas a las del servidor:** las cuatro de la primera apertura sin conexión no son las mismas que las tres del backend. Al primer contacto con el servidor se reemplazan, y las inspecciones ya creadas no se ven afectadas porque guardan su propia copia de los textos.
